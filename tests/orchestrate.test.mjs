@@ -2,13 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createRegistry, saveRegistry } from '../src/qtr-identity.mjs';
 import { saveIntent, checkpoint, readContinuity } from '../src/qtr-continuity.mjs';
 import {
   classifySession, proseSpecies, tailVoid, transportClass, sessionStats,
   supervise, appendTelemetry, readTelemetry, aptitudeCensus,
 } from '../src/qtr-orchestrate.mjs';
+
+const PKG = dirname(dirname(fileURLToPath(import.meta.url)));
 
 function temp(t, name = 'qtr-orch-') {
   const dir = mkdtempSync(join(tmpdir(), name));
@@ -338,4 +342,17 @@ test('accident archives preserve evidence beside the events file', (t) => {
   supervise({ adapter, workspace: dir, dispatch: 'x', accepted: () => ++calls >= 2 });
   const archives = ['attempt1-events.jsonl.claimpayloadprose1'];
   for (const a of archives) assert.ok(existsSync(join(dir, a)), `${a} archived`);
+});
+
+test('qtr census CLI reports per-model accident rates', (t) => {
+  const dir = temp(t);
+  const path = join(dir, 't.jsonl');
+  appendTelemetry(path, { model: 'gpt-oss', species: 'tail-void', accident: true, outcome: 'accident', wall_ms: 1, attempt: 1 });
+  appendTelemetry(path, { model: 'gpt-oss', species: null, accident: false, outcome: 'closed', wall_ms: 1, attempt: 2 });
+  appendTelemetry(path, { model: 'gemma4', species: null, accident: false, outcome: 'closed', wall_ms: 1, attempt: 1 });
+  const run = spawnSync(process.execPath, [join(PKG, 'qtr.mjs'), 'census', path], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /gpt-oss: 2 sessions, 1 accidents \(50\.0%\)/);
+  assert.match(run.stdout, /tail-void: 1/);
+  assert.match(run.stdout, /gemma4: 1 sessions, 0 accidents/);
 });

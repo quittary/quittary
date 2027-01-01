@@ -12,8 +12,9 @@
 | `qtr checkout <proj> -u <user> -p <pw> [--ttl <ms>]` | Check out a specific project with user credentials; optional TTL for the checkout. | Grant a temporary, authenticated view of a project for an external tool or collaborator. |
 | `qtr checkin <co_token> [--note <text>]` | Check in a previously checked‑out project. | Return a checkout token to the tree after external use. |
 | `qtr intent --objective <text> [--constraints <text>]` | Register a new high‑level intent for the current tree. | Defining a new work item. |
-| `qtr checkpoint --summary <text> --next <text> [--decision --reason --supersedes N --failed --blocker --evidence --files --environment]` | Record a checkpoint: what was done, what next. | Every meaningful milestone should end with this command. |
-| `qtr resume [--json]` | Print the brief that a fresh agent would copy into a new chat. | Quickly hand a worker over to another AI. |
+| `qtr checkpoint --summary <text> --next <text> [--decision --reason --supersedes N --failed --blocker --evidence --files --environment]` | Record a checkpoint: what was done, what next. | Every meaningful milestone should end with this command. | Machine-verified inputs: `--state-assertions/--machine-diagnosis/--action-failure <file.json>` accept machine-authored JSON files only (never hand-typed); a file containing JSON `null` clears the field. |
+| `qtr census <telemetry.jsonl> [--json]` | Report per-model session accident rates by species from supervisor telemetry. | Reading the model-aptitude census accumulated by `qtr-orchestrate` supervision. | |
+| `qtr resume [--json]` | Print the brief that a fresh agent would copy into a new chat. | Quickly hand a worker over to another AI. | The brief carries machine-verified sections (verified state, machine diagnosis, last action failure, signed perimeter) immediately after the next action when recorded. |
 | `qtr travel <out.qtb.json> [--key-pass <pw>] [--context-only] [--encrypt]` | Create a **Traveler** bundle for the current state. | Deliver a signed, optionally encrypted snapshot of a project to a downstream party. |
 | `qtr hook [--capture-draft]` | Editor hook – consumes one JSON event on stdin. | Integrate with a code editor to capture commit events. |
 | `qtr mcp` | Print the MCP (Model Context Protocol) tool catalog; no project access. |

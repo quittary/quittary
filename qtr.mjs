@@ -941,6 +941,26 @@ switch (cmd) {
     break;
   }
 
+  case 'census': {
+    // Model-aptitude census: reads a supervisor telemetry JSONL and reports
+    // per-model accident rates by species. Measured fact made visible -
+    // worker reliability is model-dependent and nobody else quantifies it.
+    const { aptitudeCensus } = await import('./src/qtr-orchestrate.mjs');
+    const path = args.find((a) => !a.startsWith('--'));
+    if (!path) fail('census needs a telemetry JSONL path');
+    const census = aptitudeCensus(resolve(ROOT, path));
+    if (has('--json')) { out(census); break; }
+    const models = Object.entries(census);
+    if (!models.length) { console.log('No sessions recorded.'); break; }
+    for (const [model, m] of models) {
+      const rate = m.sessions ? (100 * m.accidents / m.sessions).toFixed(1) : '0.0';
+      console.log(`${model}: ${m.sessions} sessions, ${m.accidents} accidents (${rate}%)`);
+      for (const [species, n] of Object.entries(m.species).sort((a, b) => b[1] - a[1]))
+        console.log(`  ${species}: ${n}`);
+    }
+    break;
+  }
+
   case 'travel': {
     const usage = 'usage: qtr travel <out.qtb.json> [--key-pass <pw>] [--context-only] [--encrypt]';
     if (!args[0] || !/\.qtb\.json$/i.test(args[0])) fail(usage);
@@ -1279,6 +1299,9 @@ switch (cmd) {
   checkout <proj> -u <user> -p <pw> [--totp c] [--checkout-totp c] [--ttl ms] | checkin <token> [--note text]
   activate <serial> | reverify          record or re-check a purchase (optional for local use)
   intent --objective text [--constraints text] | checkpoint --summary text --next text [...]
+    checkpoint machine inputs: --state-assertions <file.json> | --machine-diagnosis <file.json> | --action-failure <file.json>
+    (machine-authored JSON only; a file containing JSON null clears the field)
+  census <telemetry.jsonl> [--json]    model-aptitude census from supervisor telemetry
   resume [--json] | travel <out.qtb.json> [--key-pass pw] [--context-only] [--encrypt]
   analytics [status|once|on|off]       optional usage reporting (off by default)
   mcp                                  stdio tool catalog; no project access

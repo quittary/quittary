@@ -31,7 +31,7 @@
 // normalize to it. Classifiers consume only this model.
 
 import {
-  existsSync, readFileSync, copyFileSync, mkdirSync, openSync, writeSync, closeSync,
+  existsSync, readFileSync, writeFileSync, copyFileSync, mkdirSync, openSync, writeSync, closeSync,
 } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -230,7 +230,7 @@ export function aptitudeCensus(path) {
 // containing JSON quotes, a measured harness failure). The events stream
 // IS the normalized model, so no translation is needed. exe must be the
 // native binary or a node-launcher pair supplied via prefixArgs.
-export function createOpencodeAdapter({ exe, prefixArgs = [], model = null, env = {}, timeoutMs = 20 * 60 * 1000 } = {}) {
+export function createOpencodeAdapter({ exe, prefixArgs = [], model = null, env = {}, files = [], timeoutMs = 20 * 60 * 1000 } = {}) {
   if (!exe) fail('opencode adapter needs exe');
   return {
     name: 'opencode',
@@ -239,7 +239,14 @@ export function createOpencodeAdapter({ exe, prefixArgs = [], model = null, env 
       const outFile = join(workspace, `${tag}-events.jsonl`);
       const errFile = join(workspace, `${tag}-stderr.log`);
       const spawnArgs = [...prefixArgs, 'run', prompt, '--format', 'json', '--dir', workspace];
+      for (const f of files) spawnArgs.push('--file', f);
       if (model) spawnArgs.push('--model', model);
+      // Custody: the exact dispatch is evidence. Injection auditing (did the
+      // machine-verified lines actually ride this dispatch?) is impossible
+      // without the prompt preserved, and the harness measured that lesson.
+      try {
+        writeFileSync(join(workspace, `${tag}-args.json`), JSON.stringify({ exe, args: spawnArgs, prompt }, null, 2));
+      } catch { /* archival is best-effort, never fatal */ }
       const outFd = openSync(outFile, 'w');
       const errFd = openSync(errFile, 'w');
       let r;
