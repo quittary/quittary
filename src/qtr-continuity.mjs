@@ -37,8 +37,8 @@ function object(v, keys, label, { tolerant = false } = {}) {
 // These are NEVER hand-entered: write paths accept machine-authored JSON files
 // only, and the shapes are validated here. null clears a field.
 export const ACTION_FAILURE_SPECIES = [
-  'completion-prose', 'argument-fragment', 'markdown-claim-prose', 'pseudo-syntax-prose',
-  'tail-void', 'transport-death', 'post-refutation-death', 'void', 'other',
+  'claim-payload-prose', 'argument-fragment-prose', 'markdown-claim-prose', 'pseudo-syntax-prose',
+  'completion-prose', 'tail-void', 'transport-death', 'post-refutation-death', 'void', 'other',
 ];
 const MACHINE_FIELDS = ['state_assertions', 'machine_diagnosis', 'action_failure'];
 
@@ -496,6 +496,22 @@ export function saveIntent(root, projectId, fields) {
     }
     memory.objective = objective;
     memory.constraints = constraints ?? memory.constraints;
+  });
+}
+
+// Machine fields are current state, not narrative: supervisors and verification
+// harnesses update them mid-work (an accident detected, a diagnosis superseded)
+// without any checkpoint-worthy event occurring. Writing them through checkpoint
+// would spam the narrative history with synthetic entries, so they get their own
+// write path. Same validation, same null-clears semantics, no history entry.
+export function recordMachineFields(root, projectId, fields) {
+  object(fields, MACHINE_FIELDS, 'machine fields');
+  if (!Object.keys(fields).length) fail('machine fields update is empty');
+  return update(root, projectId, (memory) => {
+    for (const k of MACHINE_FIELDS) {
+      if (fields[k] === null) delete memory[k];
+      else if (fields[k] !== undefined) memory[k] = fields[k];
+    }
   });
 }
 
