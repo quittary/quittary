@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve, isAbsolute } from 'node:path';
-import { nextStep, validateContinuity, activeDecisions } from './qtr-continuity.mjs';
+import { nextStep, validateContinuity, activeDecisions, machineVerifiedLines } from './qtr-continuity.mjs';
 import { assessObjectiveDrift } from './qtr-drift.mjs';
 import { validateRegistry, validateSlug } from './qtr-identity.mjs';
 import { scanForSecrets } from './qtr-bundle.mjs';
@@ -114,6 +114,11 @@ function context({ id, memory: m, pending }, name) {
       latest ? `Checkpoint #${latest.id} (${latest.at}): ${latest.summary}` : 'No checkpoints recorded.',
       `Blocker: ${latest?.blocker || 'None recorded.'}`,
       `Next action: ${nextStep(m) || 'Not recorded.'}`);
+    // Machine-verified state rides the resume response itself, immediately
+    // after the next action: measured evidence says agents read the tool
+    // channel and nothing else (passive file records went 0/22 unread), and
+    // machine state injected here is what eliminates redo-work (p<0.0001).
+    lines.push(...machineVerifiedLines(m));
   } else {
     const active = activeDecisions(m.history);
     const failed = m.history.filter((h) => h.failed);
@@ -150,6 +155,15 @@ function evaluateProject({ id, memory: m, pending }) {
   if (!m.objective.trim()) issues.push('missing-objective');
   if (!next.trim()) issues.push('missing-next-action');
   if (latest?.blocker?.trim()) issues.push('recorded-blocker');
+  if (m.state_assertions?.staleness === 'writes-after-verification') issues.push('state-assertions-stale');
+  if (m.action_failure) issues.push('action-failure-recorded');
+  if (m.state_assertions) {
+    recorded.state_assertions = {
+      computed_at: m.state_assertions.computed_at,
+      computed_by: m.state_assertions.computed_by,
+      staleness: m.state_assertions.staleness || 'unknown',
+    };
+  }
   const drift = assessObjectiveDrift(m);
   if (drift.length) {
     issues.push('suspected-objective-drift');

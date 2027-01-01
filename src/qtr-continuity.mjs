@@ -22,9 +22,74 @@ function fail(message) {
   throw new Error(`qtr-continuity: ${message}`);
 }
 
-function object(v, keys, label) {
+function object(v, keys, label, { tolerant = false } = {}) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) fail(`${label} must be an object`);
+  if (tolerant) return;
   for (const k of Object.keys(v)) if (!keys.includes(k)) fail(`unknown field '${k}' in ${label}`);
+}
+
+// Machine-verified fields (schema v2, additive-optional, still qtr-continuity/1).
+// Measured-evidence design: state_assertions carry machine-computed present state
+// (the only content class with a proven large behavioral effect on replacement
+// workers); action_failure records machine-detected non-attempt deaths so neither
+// humans nor agents read infrastructure accidents as worker judgment;
+// machine_diagnosis preserves the verifier's exact words (cheap safety net).
+// These are NEVER hand-entered: write paths accept machine-authored JSON files
+// only, and the shapes are validated here. null clears a field.
+export const ACTION_FAILURE_SPECIES = [
+  'completion-prose', 'argument-fragment', 'markdown-claim-prose', 'pseudo-syntax-prose',
+  'tail-void', 'transport-death', 'post-refutation-death', 'void', 'other',
+];
+const MACHINE_FIELDS = ['state_assertions', 'machine_diagnosis', 'action_failure'];
+
+function validateStateAssertions(a) {
+  object(a, ['computed_at', 'computed_by', 'suites', 'artifacts', 'staleness', 'reverify'], 'state_assertions');
+  text(a.computed_at, 'state_assertions.computed_at', { required: true });
+  text(a.computed_by, 'state_assertions.computed_by', { required: true });
+  if (a.suites !== undefined) {
+    if (!a.suites || typeof a.suites !== 'object' || Array.isArray(a.suites)) fail('state_assertions.suites must be an object');
+    for (const [name, s] of Object.entries(a.suites)) {
+      object(s, ['exit', 'at'], `suite '${name}'`);
+      if (typeof s.exit !== 'number') fail(`suite '${name}' exit must be a number`);
+      text(s.at, `suite '${name}' at`);
+    }
+  }
+  if (a.artifacts !== undefined) {
+    if (!a.artifacts || typeof a.artifacts !== 'object' || Array.isArray(a.artifacts)) fail('state_assertions.artifacts must be an object');
+    for (const [p, art] of Object.entries(a.artifacts)) {
+      object(art, ['sha256', 'digested_at'], `artifact '${p}'`);
+      if (!/^[0-9a-f]{64}$/i.test(art.sha256 || '')) fail(`artifact '${p}' sha256 must be 64 hex characters`);
+      text(art.digested_at, `artifact '${p}' digested_at`);
+    }
+  }
+  if (a.staleness !== undefined && !['current', 'writes-after-verification', 'unknown'].includes(a.staleness))
+    fail('state_assertions.staleness must be current|writes-after-verification|unknown');
+  if (a.reverify !== undefined) text(a.reverify, 'state_assertions.reverify');
+}
+
+function validateMachineDiagnosis(d) {
+  object(d, ['at', 'source', 'verbatim', 'superseded'], 'machine_diagnosis');
+  text(d.at, 'machine_diagnosis.at', { required: true });
+  text(d.source, 'machine_diagnosis.source', { required: true });
+  text(d.verbatim, 'machine_diagnosis.verbatim', { required: true });
+  if (d.superseded !== undefined && typeof d.superseded !== 'boolean') fail('machine_diagnosis.superseded must be a boolean');
+}
+
+function validateActionFailure(f) {
+  object(f, ['at', 'species', 'verbatim_fragment', 'intended_tool', 'infrastructure_accident'], 'action_failure');
+  text(f.at, 'action_failure.at', { required: true });
+  if (!ACTION_FAILURE_SPECIES.includes(f.species))
+    fail(`action_failure.species must be one of ${ACTION_FAILURE_SPECIES.join('|')}`);
+  if (f.verbatim_fragment !== undefined) text(f.verbatim_fragment, 'action_failure.verbatim_fragment');
+  if (f.intended_tool !== undefined) text(f.intended_tool, 'action_failure.intended_tool');
+  if (f.infrastructure_accident !== undefined && typeof f.infrastructure_accident !== 'boolean')
+    fail('action_failure.infrastructure_accident must be a boolean');
+}
+
+function validateMachineFields(m) {
+  if (m.state_assertions !== undefined && m.state_assertions !== null) validateStateAssertions(m.state_assertions);
+  if (m.machine_diagnosis !== undefined && m.machine_diagnosis !== null) validateMachineDiagnosis(m.machine_diagnosis);
+  if (m.action_failure !== undefined && m.action_failure !== null) validateActionFailure(m.action_failure);
 }
 
 function text(v, label, { required = false } = {}) {
@@ -44,40 +109,44 @@ export function activeDecisions(history) {
 }
 
 function validateBrief(b) {
-  object(b, ['description', 'status_line', 'next_steps', 'deliverables', 'needs', 'last_checkpoint'], 'brief');
+  object(b, ['description', 'status_line', 'next_steps', 'deliverables', 'needs', 'last_checkpoint'], 'brief', { tolerant: true });
   for (const k of ['description', 'status_line']) if (b[k] !== null) text(b[k], k);
   list(b.next_steps, 'next_steps', text);
   list(b.deliverables, 'deliverables', (d) => {
-    object(d, ['id', 'name', 'done', 'done_at', 'requires'], 'deliverable');
+    object(d, ['id', 'name', 'done', 'done_at', 'requires'], 'deliverable', { tolerant: true });
     text(d.id, 'deliverable id');
     text(d.name, 'deliverable name');
     if (typeof d.done !== 'boolean') fail('deliverable done must be a boolean');
     if (d.done_at !== null) text(d.done_at, 'done_at');
-    object(d.requires, NEED_KINDS, 'requires');
+    object(d.requires, NEED_KINDS, 'requires', { tolerant: true });
     for (const v of Object.values(d.requires)) list(v, 'requires', text);
   });
-  object(b.needs, NEED_KINDS, 'needs');
+  object(b.needs, NEED_KINDS, 'needs', { tolerant: true });
   for (const k of NEED_KINDS) list(b.needs[k], `needs.${k}`, text);
   if (b.last_checkpoint !== null) {
-    object(b.last_checkpoint, ['at', 'note'], 'last_checkpoint');
+    object(b.last_checkpoint, ['at', 'note'], 'last_checkpoint', { tolerant: true });
     text(b.last_checkpoint.at, 'checkpoint time');
     text(b.last_checkpoint.note, 'checkpoint note');
   }
 }
 
 export function validateContinuity(m, projectId) {
-  object(m, ['schema', 'project_id', 'objective', 'constraints', 'intent_history', 'history', 'brief'], 'continuity record');
+  // Tolerant reader: unknown keys in stored records are ignored (and naturally
+  // preserved, since validation never strips), so a record written by a newer
+  // binary still opens here. Write-path inputs stay strict at their own layer
+  // (checkpoint/saveIntent reject unknown fields), so typos still fail closed.
+  object(m, ['schema', 'project_id', 'objective', 'constraints', 'intent_history', 'history', 'brief', ...MACHINE_FIELDS], 'continuity record', { tolerant: true });
   if (m.schema !== CONTINUITY_SCHEMA) fail(`unsupported schema '${m.schema}'`);
   if (m.project_id !== projectId) fail(`record is for project '${m.project_id}', not '${projectId}'`);
   text(m.objective, 'objective');
   text(m.constraints, 'constraints');
   if (!Array.isArray(m.intent_history) || !Array.isArray(m.history)) fail('history must be an array');
   for (const i of m.intent_history) {
-    object(i, ['at', 'objective', 'constraints'], 'intent');
+    object(i, ['at', 'objective', 'constraints'], 'intent', { tolerant: true });
     for (const k of ['at', 'objective', 'constraints']) text(i[k], k);
   }
   m.history.forEach((h, i) => {
-    object(h, ['id', 'at', 'supersedes', ...TEXT_FIELDS], 'checkpoint');
+    object(h, ['id', 'at', 'supersedes', ...TEXT_FIELDS], 'checkpoint', { tolerant: true });
     if (h.id !== i + 1) fail('checkpoint ids must be sequential');
     text(h.at, 'at', { required: true });
     for (const k of TEXT_FIELDS) {
@@ -88,6 +157,7 @@ export function validateContinuity(m, projectId) {
       fail(`supersedes must reference an earlier active decision id, got '${h.supersedes}'`);
   });
   validateBrief(m.brief);
+  validateMachineFields(m);
   return m;
 }
 
@@ -194,12 +264,74 @@ export function clearRestored(root) {
   if (!unrestored.length) rmSync(join(root, 'state', 'pending-files.json'), { force: true });
 }
 
-export function localBrief(root, memory, registry) {
-  const notice = pendingFiles(root).unrestored.length ? `${CONTEXT_ONLY_NOTICE}\n\n` : '';
-  return notice + renderBrief(memory, registry);
+// Loads the signed scope manifest forgivingly for RENDERING ONLY. The brief
+// displays the perimeter; enforcement never reads this path - scope decisions
+// go through qtr-scope.mjs with signature verification. A corrupt or absent
+// manifest renders as absent, never as a failed read.
+function loadScopeForRender(root) {
+  try {
+    const path = join(root, 'state', 'scope.json');
+    if (!existsSync(path)) return null;
+    const signed = JSON.parse(readFileSync(path, 'utf8'));
+    return signed && signed.manifest ? signed.manifest : null;
+  } catch { return null; }
 }
 
-export function renderBrief(memory, registry) {
+export function localBrief(root, memory, registry) {
+  const notice = pendingFiles(root).unrestored.length ? `${CONTEXT_ONLY_NOTICE}\n\n` : '';
+  return notice + renderBrief(memory, registry, { scope: loadScopeForRender(root) });
+}
+
+export function renderStateAssertions(a) {
+  const rows = [];
+  const stale = a.staleness === 'writes-after-verification';
+  rows.push(`Computed by ${a.computed_by} at ${a.computed_at}${stale ? ' — **STALE: writes happened after verification; treat verdicts as void until recomputed**' : ''}`);
+  if (a.suites) {
+    for (const [name, s] of Object.entries(a.suites))
+      rows.push(`- suite ${name}: ${s.exit === 0 ? 'PASS' : `FAIL (exit ${s.exit})`} at ${s.at}`);
+  }
+  if (a.artifacts) {
+    const entries = Object.entries(a.artifacts);
+    rows.push(`- ${entries.length} verified artifact${entries.length === 1 ? '' : 's'}:`);
+    for (const [p, art] of entries)
+      rows.push(`  - ${p} sha256:${String(art.sha256).slice(0, 16)}… (digested ${art.digested_at})`);
+  }
+  if (a.reverify) rows.push(`- reverify: ${a.reverify}`);
+  return rows;
+}
+
+function renderScopeSection(manifest) {
+  const rows = [];
+  if (manifest.approver) rows.push(`Work is accepted by: ${manifest.approver}`);
+  if (manifest.allowed_dirs?.length) rows.push(...manifest.allowed_dirs.map((d) => `- writeable: ${d}`));
+  if (manifest.never_include?.length) rows.push(...manifest.never_include.map((d) => `- never touch/include: ${d}`));
+  if (manifest.allowed_models?.length) rows.push(`- models: ${manifest.allowed_models.join(', ')}`);
+  rows.push(`- network: ${manifest.network === true ? 'allowed' : 'not allowed'}; paid actions: ${manifest.paid === true ? 'allowed' : 'not allowed'}`);
+  return rows;
+}
+
+// The machine-verified lines as plain text, for injection channels other than
+// the markdown brief (the MCP resume surface is the one measured to matter:
+// agents read tool responses, not files — passive records went 0/22 unread in
+// the Core-04 harness). Empty when no machine fields are recorded.
+export function machineVerifiedLines(m) {
+  const lines = [];
+  if (m.state_assertions) {
+    lines.push('Verified state (machine-computed — do not redo what this proves):');
+    lines.push(...renderStateAssertions(m.state_assertions).map((r) => `  ${r}`));
+  }
+  if (m.machine_diagnosis && m.machine_diagnosis.superseded !== true) {
+    lines.push(`Machine diagnosis (${m.machine_diagnosis.source} at ${m.machine_diagnosis.at}, verbatim):`);
+    lines.push(`  ${m.machine_diagnosis.verbatim}`);
+  }
+  if (m.action_failure) {
+    lines.push(`Last action failure (machine-detected — an accident of mechanism, not worker judgment): ${m.action_failure.species} at ${m.action_failure.at}${m.action_failure.intended_tool ? ` — intended tool: ${m.action_failure.intended_tool}` : ''}`);
+    if (m.action_failure.verbatim_fragment) lines.push(`  fragment: ${m.action_failure.verbatim_fragment}`);
+  }
+  return lines;
+}
+
+export function renderBrief(memory, registry, { scope = null } = {}) {
   const { history, brief } = memory;
   const latest = history.at(-1);
   const lines = [];
@@ -211,6 +343,24 @@ export function renderBrief(memory, registry) {
   section('Objective (set by the operator)', memory.objective || '**Not recorded.** Ask the operator before acting.');
   section('Constraints (set by the operator)', memory.constraints || 'None recorded - incomplete; ask the operator.');
   section('Next action', nextStep(memory) || '**Not recorded.** Ask the operator.');
+  // Machine-verified sections sit immediately after the next action: measured
+  // evidence says passive records placed low or off-channel are never read
+  // (0/22 assurance-artifact opens), while machine state injected high in the
+  // channel the agent actually reads eliminates redo-work (p<0.0001).
+  if (memory.state_assertions)
+    section('Verified state (machine-computed — do not redo what this proves)', renderStateAssertions(memory.state_assertions));
+  if (memory.machine_diagnosis && memory.machine_diagnosis.superseded !== true)
+    section("Machine diagnosis (the machine's exact words)", [
+      `Source: ${memory.machine_diagnosis.source} at ${memory.machine_diagnosis.at}`,
+      memory.machine_diagnosis.verbatim,
+    ]);
+  if (memory.action_failure)
+    section('Last action failure (machine-detected — an accident of mechanism, not worker judgment)', [
+      `Species: ${memory.action_failure.species} at ${memory.action_failure.at}${memory.action_failure.intended_tool ? ` — intended tool: ${memory.action_failure.intended_tool}` : ''}`,
+      ...(memory.action_failure.verbatim_fragment ? [`Fragment: ${memory.action_failure.verbatim_fragment}`] : []),
+      'Do not read this as refusal or incompetence; the work itself may be complete and correct.',
+    ]);
+  if (scope) section('Project perimeter (signed scope manifest)', renderScopeSection(scope));
   section('Latest checkpoint', latest ? `#${latest.id} (${latest.at}): ${latest.summary}` : 'No checkpoints recorded yet.');
   section('Blocker', latest?.blocker || 'None recorded.');
   section('Active decisions', items(activeDecisions(history)
@@ -350,7 +500,7 @@ export function saveIntent(root, projectId, fields) {
 }
 
 export function checkpoint(root, projectId, fields) {
-  object(fields, [...TEXT_FIELDS, 'supersedes'], 'checkpoint');
+  object(fields, [...TEXT_FIELDS, 'supersedes', ...MACHINE_FIELDS], 'checkpoint');
   return update(root, projectId, (memory) => {
     const entry = { id: memory.history.length + 1, at: new Date().toISOString() };
     for (const k of TEXT_FIELDS) if (fields[k] !== undefined) entry[k] = fields[k];
@@ -360,5 +510,14 @@ export function checkpoint(root, projectId, fields) {
       entry.supersedes = /^\d+$/.test(String(fields.supersedes)) ? Number(fields.supersedes) : fields.supersedes;
     }
     memory.history.push(entry);
+    // Machine-verified fields are replace-on-write current state, not history:
+    // they describe what is true NOW, and checkpoint time is when integrators
+    // recompute them. A null value clears the field (e.g. a clean close clears
+    // the last action_failure). Shape validation happens in validateContinuity
+    // after mutation, so malformed input never reaches disk.
+    for (const k of MACHINE_FIELDS) {
+      if (fields[k] === null) delete memory[k];
+      else if (fields[k] !== undefined) memory[k] = fields[k];
+    }
   });
 }

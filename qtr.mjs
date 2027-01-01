@@ -39,7 +39,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join, resolve, isAbsolute } from 'node:path';
-import { writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { writeFileSync, readFileSync, mkdirSync, existsSync } from 'node:fs';
 import { reportEvent } from './src/qtr-analytics.mjs';
 
 // PKG is where this file's code lives; ROOT is the project being worked
@@ -903,9 +903,26 @@ switch (cmd) {
 
   case 'checkpoint': {
     const { checkpoint } = await import('./src/qtr-continuity.mjs');
-    const memory = checkpoint(ROOT, await projectId(), fieldsFrom([
+    const fields = fieldsFrom([
       'summary', 'next', 'decision', 'reason', 'supersedes', 'failed', 'blocker', 'evidence', 'files', 'environment',
-    ]));
+      'state-assertions', 'machine-diagnosis', 'action-failure',
+    ]);
+    // Machine-verified fields arrive as paths to machine-authored JSON files
+    // (never hand-typed inline): a verification harness writes the JSON, the
+    // CLI loads it, the schema validates it. A file containing JSON null
+    // clears the field (a clean close clears the last action_failure).
+    for (const [flag, key] of [
+      ['state-assertions', 'state_assertions'],
+      ['machine-diagnosis', 'machine_diagnosis'],
+      ['action-failure', 'action_failure'],
+    ]) {
+      if (fields[flag] === undefined) continue;
+      const path = resolve(ROOT, fields[flag]);
+      if (!existsSync(path)) fail(`--${flag} file not found: ${fields[flag]}`);
+      fields[key] = JSON.parse(readFileSync(path, 'utf8'));
+      delete fields[flag];
+    }
+    const memory = checkpoint(ROOT, await projectId(), fields);
     out({ checkpoint: memory.history.at(-1), agent_brief: 'state/CONTINUE.md' });
     reportEvent('checkpoint-saved');
     break;
