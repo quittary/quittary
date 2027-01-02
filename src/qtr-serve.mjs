@@ -396,6 +396,9 @@ function continuationOf(tree, pid) {
     return {
       objective: memory.objective, constraints: memory.constraints,
       latest: memory.history.at(-1) || null, next: nextStep(memory), history: memory.history,
+      state_assertions: memory.state_assertions || null,
+      action_failure: memory.action_failure || null,
+      machine_diagnosis: memory.machine_diagnosis || null,
       brief: localBrief(projectRoot, memory,
         registry || (p.name ? { project: { name: p.name }, tasks: {} } : null)),
       draft: readDraft(projectRoot, memory),

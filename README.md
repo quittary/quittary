@@ -1,9 +1,9 @@
 # <img src="brand/quittary-kofi.png" width="48" alt=""> Quittary
 
 > [!TIP]
-> **[Quittary 0.3.5](https://github.com/quittary/quittary/releases/tag/v0.3.5)** keeps plan notices in Usage, separate from project alerts. [Update an existing workspace](https://quittary.com/travelers#update).
+> **[Quittary 0.4.0](https://github.com/quittary/quittary/releases/tag/v0.4.0)** shows what the machine verified - suite results, artifact digests, staleness - in the brief, the dashboard and MCP, and ships a measured orchestration primitive for supervising AI worker sessions. [Update an existing workspace](https://quittary.com/travelers#update).
 > Connecting a project is a separate choice. Upgrading does not remove existing global connections.
-> [MCP setup and limits](https://github.com/quittary/quittary/blob/v0.3.5/docs/mcp.md) · [Reporting choices](https://quittary.com/privacy#waves)
+> [MCP setup and limits](https://github.com/quittary/quittary/blob/v0.4.0/docs/mcp.md) · [Reporting choices](https://quittary.com/privacy#waves)
 
 **Your chat ends. Your project continues.**
 
@@ -34,7 +34,7 @@ Already have projects? Save drafts, back up your original workspace (including `
 **Manual update or older dashboard:** Stop Quittary. With Node.js 22+ and npm, open a terminal in your original workspace and run the following (on Windows, use `npx.cmd` instead of `npx`):
 
 ```sh
-npx --prefix . --ignore-scripts quittary@0.3.5 serve --existing --open
+npx --prefix . --ignore-scripts quittary@0.4.0 serve --existing --open
 ```
 
 Keep using the new command or update your shortcut. For a custom port, append `--port` and the original port number. Check your project list and latest checkpoint. To roll back, stop it and use your previous launcher in the same folder.
@@ -53,14 +53,14 @@ Use a lowercase local username such as `alex` and a password of at least eight
 characters during setup. Two-factor sign-in is optional. Set up once:
 
 ```text
-npx quittary@0.3.5 init
+npx quittary@0.4.0 init
 ```
 
 Then open the dashboard from the same folder. Ctrl+C stops it; to come back
 later, run only this command:
 
 ```text
-npx quittary@0.3.5 serve --open
+npx quittary@0.4.0 serve --open
 ```
 
 In the dashboard, choose **Try an example**, then **Copy agent brief**. Review
@@ -72,14 +72,14 @@ don't initialize it again. To try a separate CLI example in the folder you
 just initialized, stop the dashboard first:
 
 ```text
-npx quittary@0.3.5 intent --objective "Ship the parser" --constraints "no paid APIs"
-npx quittary@0.3.5 checkpoint --summary "Tokenizer passes" --next "Handle nested blocks"
-npx quittary@0.3.5 resume
-npx quittary@0.3.5 travel parser.qtb.json
+npx quittary@0.4.0 intent --objective "Ship the parser" --constraints "no paid APIs"
+npx quittary@0.4.0 checkpoint --summary "Tokenizer passes" --next "Handle nested blocks"
+npx quittary@0.4.0 resume
+npx quittary@0.4.0 travel parser.qtb.json
 ```
 
 From a source checkout, use `node <path-to-this-clone>/qtr.mjs` instead of
-`npx quittary@0.3.5` (shown as `qtr` below).
+`npx quittary@0.4.0` (shown as `qtr` below).
 
 Walkthrough and limits: [docs/continuity.md](docs/continuity.md). The working
 traveler is private: **signed by default, readable by anyone holding it unless
@@ -95,6 +95,7 @@ something just as useful, even when that person was me a week later.
 
 ## What shipped
 
+- **[v0.4.0 - Machine-verified continuity](https://github.com/quittary/quittary/releases/tag/v0.4.0)** - Suite results, artifact digests and staleness warnings computed by verification loops now surface in the brief, the dashboard and MCP. New orchestration primitive: supervise AI worker sessions, detect accident deaths at the action boundary and retry them free of the worker budget. Evidence basis and limits: [docs/orchestration.md](docs/orchestration.md).
 - **[v0.3.5 - Clearer project alerts](https://github.com/quittary/quittary/releases/tag/v0.3.5)** - Unverified legacy purchases no longer set local limits. Confirmed plan details remain in Usage.
 - **[v0.3.4 - Install from the dashboard](https://github.com/quittary/quittary/releases/tag/v0.3.4)** - Check for updates as the local workspace owner and confirm Install update to create a separate launcher and a verified backup. On Windows, look for the new Quittary version on your desktop. Your old shortcut stays in place.
 - **[v0.3.3 - Dashboard updates](https://github.com/quittary/quittary/releases/tag/v0.3.3)** - Live file progress, scope review prompts and a manual update check.
@@ -121,7 +122,7 @@ For explicit access to one saved project without dashboard mediation, use
 Node.js 22+ and a **workspace-only** MCP configuration, never a global entry:
 
 ```text
-npx --yes quittary@0.3.5 mcp --project /absolute/path/to/project
+npx --yes quittary@0.4.0 mcp --project /absolute/path/to/project
 ```
 
 Use `--intake` instead of `--project` to review screened documents in a

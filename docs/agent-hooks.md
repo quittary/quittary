@@ -24,7 +24,7 @@ Windows:      node "C:\\Users\\you\\.quittary\\installations\\<folder>\\node_mod
 macOS/Linux:  node "/home/you/.quittary/installations/<folder>/node_modules/quittary/qtr.mjs" hook
 ```
 
-For the 0.3.5 setup scripts, use `.quittary/app-0.3.5` in place of
+For the 0.4.0 setup scripts, use `.quittary/app-0.4.0` in place of
 `.quittary/installations/<folder>`. Revisit the path after each upgrade.
 
 If the installer downloaded its own Node, use that `node` by full path too
