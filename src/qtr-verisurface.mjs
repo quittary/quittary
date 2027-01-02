@@ -211,6 +211,10 @@ export function createSurface(runDir) {
     // host OS. (On Linux a backslash is otherwise an inert filename character,
     // which would make traversal checks platform-dependent.)
     const unified = rel.replace(/\\/g, '/');
+    // drive letters and other colon forms are never legitimate workspace-relative
+    // paths - on Linux they would otherwise confine-succeed as weird filenames,
+    // again making the boundary host-dependent
+    if (unified.includes(':')) return null;
     const segments = unified.split('/').filter((s) => s && s !== '.');
     if (segments.some((s) => s === '..')) return null;
     const abs = resolve(L.workspace, segments.join('/'));
