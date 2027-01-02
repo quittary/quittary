@@ -1,7 +1,7 @@
 // qtr-dash-style.mjs - the dashboard stylesheet. Local system fonts only.
 
 export const DASH_STYLE = String.raw`
-:root{--bg:#f7f6f1;--paper:#fffefa;--panel:#fffefa;--fg:#23251f;--dim:#65675f;--edge:#dedfd5;--rail:#15372f;--accent:#f1be56;--gold-ink:#845312;--ok:#266548;--warn:#8a510c;--bad:#a03429;--display:Georgia,'Iowan Old Style',serif;--sans:'Segoe UI Variable Text','Segoe UI','Helvetica Neue',sans-serif;--mono:'Cascadia Mono',Consolas,monospace;--edge-strong:#828575;--bad-tint:#fbeceb;--bad-edge:#e0b1aa;--warn-tint:#fbf2df;--warn-edge:#e3c894;--ok-tint:#eef4ee;--ok-edge:#b6cdbd;--gold-tint:#fdf6e4;--code-bg:#f8f7f0;--mono-bg:#f4f1e4;--hover-bg:#faf8ef;--drop-bg:#fbfaf5;--invite-bg:#f8f5e9;--ring-track:#e2e5da;--ring-dash:#b9bcb0;--btn-dark-hover:#383b32;--dz-edge:#b4553f;--dz-fg:#a33f2d;--dz-tint:rgba(180,69,63,.05)}
+:root{--input-bg:#fff;--bg:#f7f6f1;--paper:#fffefa;--panel:#fffefa;--fg:#23251f;--dim:#65675f;--edge:#dedfd5;--rail:#15372f;--accent:#f1be56;--gold-ink:#845312;--ok:#266548;--warn:#8a510c;--bad:#a03429;--display:Georgia,'Iowan Old Style',serif;--sans:'Segoe UI Variable Text','Segoe UI','Helvetica Neue',sans-serif;--mono:'Cascadia Mono',Consolas,monospace;--edge-strong:#828575;--bad-tint:#fbeceb;--bad-edge:#e0b1aa;--warn-tint:#fbf2df;--warn-edge:#e3c894;--ok-tint:#eef4ee;--ok-edge:#b6cdbd;--gold-tint:#fdf6e4;--code-bg:#f8f7f0;--mono-bg:#f4f1e4;--hover-bg:#faf8ef;--drop-bg:#fbfaf5;--invite-bg:#f8f5e9;--ring-track:#e2e5da;--ring-dash:#b9bcb0;--btn-dark-hover:#383b32;--dz-edge:#b4553f;--dz-fg:#a33f2d;--dz-tint:rgba(180,69,63,.05)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans)}
@@ -27,10 +27,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .link{background:none;border:0;padding:6px 0;min-height:32px;color:var(--gold-ink);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .link:hover{text-decoration:underline}
 label{display:block;font-size:13px;font-weight:600;color:var(--dim);margin:14px 0 6px}
-input:not([type=checkbox]):not([type=file]),select,textarea{width:100%;min-height:42px;padding:9px 12px;border:1px solid var(--edge-strong);border-radius:10px;background:#fff;color:var(--fg)}
+input:not([type=checkbox]):not([type=file]),select,textarea{width:100%;min-height:42px;padding:9px 12px;border:1px solid var(--edge-strong);border-radius:10px;background:var(--input-bg);color:var(--fg)}
 textarea{resize:vertical;line-height:1.45}
 input:focus,select:focus,textarea:focus{border-color:var(--gold-ink)}
-input[type=checkbox]{appearance:none;width:20px;height:20px;flex:none;margin:0;border:1.5px solid var(--edge-strong);border-radius:6px;background:#fff;cursor:pointer;display:inline-grid;place-content:center}
+input[type=checkbox]{appearance:none;width:20px;height:20px;flex:none;margin:0;border:1.5px solid var(--edge-strong);border-radius:6px;background:var(--input-bg);cursor:pointer;display:inline-grid;place-content:center}
 input[type=checkbox]:checked{background:var(--ok);border-color:var(--ok)}
 input[type=checkbox]:checked::after{content:'';width:10px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
 label.check{display:flex;align-items:center;gap:10px;color:var(--fg);font-weight:400;font-size:14px}
@@ -320,9 +320,9 @@ legend{padding:0;font:400 19px var(--display)}
 /* dark theme - explicit choice wins; absent a choice, the system decides.
    The media-query block mirrors the attribute block deliberately: media
    queries cannot join a selector list, so the pair stays side by side. */
-html[data-theme="dark"]{--bg:#0e1310;--paper:#161d18;--panel:#161d18;--fg:#e4e8de;--dim:#a2ab9f;--edge:#2b352d;--edge-strong:#5b675d;--gold-ink:#e8ba5d;--ok:#67c491;--warn:#e2ab55;--bad:#ec7d63;--bad-tint:#2a1a16;--bad-edge:#6b3a2f;--warn-tint:#2a2113;--warn-edge:#6b5326;--ok-tint:#15251c;--ok-edge:#2d5a40;--gold-tint:#26200f;--code-bg:#121a14;--mono-bg:#1a221c;--hover-bg:#1e2721;--drop-bg:#1a231d;--invite-bg:#18211b;--ring-track:#2c352e;--ring-dash:#4a554c;--btn-dark-hover:#d6dbd1;--dz-edge:#a45442;--dz-fg:#ec7d63;--dz-tint:rgba(236,125,99,.08)}
+html[data-theme="dark"]{--input-bg:#1e2721;--bg:#0e1310;--paper:#161d18;--panel:#161d18;--fg:#e4e8de;--dim:#a2ab9f;--edge:#2b352d;--edge-strong:#5b675d;--gold-ink:#e8ba5d;--ok:#67c491;--warn:#e2ab55;--bad:#ec7d63;--bad-tint:#2a1a16;--bad-edge:#6b3a2f;--warn-tint:#2a2113;--warn-edge:#6b5326;--ok-tint:#15251c;--ok-edge:#2d5a40;--gold-tint:#26200f;--code-bg:#121a14;--mono-bg:#1a221c;--hover-bg:#1e2721;--drop-bg:#1a231d;--invite-bg:#18211b;--ring-track:#2c352e;--ring-dash:#4a554c;--btn-dark-hover:#d6dbd1;--dz-edge:#a45442;--dz-fg:#ec7d63;--dz-tint:rgba(236,125,99,.08)}
 @media (prefers-color-scheme:dark){
-html:not([data-theme]){--bg:#0e1310;--paper:#161d18;--panel:#161d18;--fg:#e4e8de;--dim:#a2ab9f;--edge:#2b352d;--edge-strong:#5b675d;--gold-ink:#e8ba5d;--ok:#67c491;--warn:#e2ab55;--bad:#ec7d63;--bad-tint:#2a1a16;--bad-edge:#6b3a2f;--warn-tint:#2a2113;--warn-edge:#6b5326;--ok-tint:#15251c;--ok-edge:#2d5a40;--gold-tint:#26200f;--code-bg:#121a14;--mono-bg:#1a221c;--hover-bg:#1e2721;--drop-bg:#1a231d;--invite-bg:#18211b;--ring-track:#2c352e;--ring-dash:#4a554c;--btn-dark-hover:#d6dbd1;--dz-edge:#a45442;--dz-fg:#ec7d63;--dz-tint:rgba(236,125,99,.08)}
+html:not([data-theme]){--input-bg:#1e2721;--bg:#0e1310;--paper:#161d18;--panel:#161d18;--fg:#e4e8de;--dim:#a2ab9f;--edge:#2b352d;--edge-strong:#5b675d;--gold-ink:#e8ba5d;--ok:#67c491;--warn:#e2ab55;--bad:#ec7d63;--bad-tint:#2a1a16;--bad-edge:#6b3a2f;--warn-tint:#2a2113;--warn-edge:#6b5326;--ok-tint:#15251c;--ok-edge:#2d5a40;--gold-tint:#26200f;--code-bg:#121a14;--mono-bg:#1a221c;--hover-bg:#1e2721;--drop-bg:#1a231d;--invite-bg:#18211b;--ring-track:#2c352e;--ring-dash:#4a554c;--btn-dark-hover:#d6dbd1;--dz-edge:#a45442;--dz-fg:#ec7d63;--dz-tint:rgba(236,125,99,.08)}
 }
 /* the sign-in landscape turns to night: the moon where the sun was, stars
    out, mountains in cool silhouette - and the road home stays warm-lit */

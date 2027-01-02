@@ -65,11 +65,15 @@ import { trustScore } from './qtr-trust.mjs';
 import { loadDisclosure, servedPaths, checkDisclosureCap, recordDisclosure } from './qtr-disclosure.mjs';
 import { existsSync as fsExists } from 'node:fs';
 
+// The running dashboard's own version, straight from the package - the probe
+// exchange carries it so a newer instance can tell an older running one apart.
+const DASH_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+
 const HTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="alternate icon" href="/favicon.ico">
+<link rel="icon" href="/favicon.svg?v=${DASH_VERSION}" type="image/svg+xml">
+<link rel="alternate icon" href="/favicon.ico?v=${DASH_VERSION}">
 <title>Quittary</title>
 <style>${DASH_STYLE}</style></head>
 <body>
@@ -468,9 +472,6 @@ const originsFor = (port) => new Set(['http://127.0.0.1:' + port, 'http://' + BR
 const validAuthority = (headers, port) => hostsFor(port).has(headers.host);
 const validOrigin = (headers, port) => originsFor(port).has(headers.origin);
 
-// The running dashboard's own version, straight from the package - the probe
-// exchange carries it so a newer instance can tell an older running one apart.
-const DASH_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 // Workspace identity hash for the port-reuse probe. Loopback-only and a hash
 // of the path, not the path itself - though a local process could read the

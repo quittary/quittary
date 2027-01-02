@@ -196,13 +196,13 @@ ${view('agents', `${head('Read-only memory for agents', 'Connect agents')}
 <div class="mcptool"><code>quittary_interrupt</code><span>Before an action, the agent checks it against the evaluation and the recorded next step. Read-only advice, not enforcement.</span></div>
 <div class="mcptool"><code>quittary_discover</code><span>Starts a connection request. Nothing is shared until you approve the matching code here in the dashboard.</span></div>
 </div></div>
-<div class="card"><h2>How connecting works</h2><p class="lead">You approve each connection yourself, per project, and access expires on its own.</p>
+<div class="card"><h2>How connecting works</h2><p class="lead">The approved way: the agent asks, you compare a code, access expires on its own. In your client's MCP settings, use <code>npx</code> as the command with <code>--yes quittary mcp --dashboard 4173</code> as its arguments - no project path, no password. Exact client syntax lives at quittary.com/mcp.</p>
 <ol class="plainlist">
-<li>In your editor or agent client, point the agent at this project with <code>qtr mcp --project</code> or the client's MCP settings.</li>
 <li>The agent calls <code>quittary_discover</code>, which shows it a short code.</li>
 <li>Open the project here, unfold <b>Connect an agent</b>, and approve only the code your editor is showing. A fresh authenticator code is required once two-factor is on.</li>
+<li>Access lasts up to ten minutes, covers one project, and you can stop it early from the same place.</li>
 </ol>
-<p class="msg">Access lasts up to ten minutes and covers one project. Stop it early from the same place, or when switching projects.</p></div>
+<p class="msg">The other way is static wiring: <code>npx --yes quittary mcp --project &lt;folder&gt;</code> reads the folder you name directly, with no approval step and <b>no expiry</b> - connecting it is itself the act of trust, and disconnecting means removing it from the client's settings. It also carries no <code>quittary_discover</code>. Prefer the approved way; keep static wiring, if you use it at all, scoped to one workspace.</p></div>
 <div class="card"><h2>The boundaries, honestly</h2><p class="lead">Read-only means read-only: there is no MCP tool that writes a checkpoint, changes a scope or touches a file. Writes stay in the audited paths - the CLI and this dashboard - where they belong.</p>
 <p class="msg">Two things to know: results the agent reads are sent to its provider under that provider's terms, not ours. And MCP memory is what the record says - it is evidence about the work, not proof the work happened.</p>
 <p class="msg">The full tool reference lives at <a href="https://quittary.com/mcp" target="_blank" rel="noreferrer">quittary.com/mcp</a>.</p></div>

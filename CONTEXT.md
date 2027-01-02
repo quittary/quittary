@@ -138,6 +138,15 @@ full picture; it is not in this repo by design (see the public-hygiene rule).
 5. **Agent-plugin distribution surface** - package the read-only MCP tools
    as a self-connecting plugin for agent hosts that support plugin-carried
    MCP servers, so connecting a project stops being a manual per-workspace dance.
+6. **Consent-gated machine inventory** - the locker probe architecture
+   (qtr-locker machineCapabilities) is deliberately local/offline/opt-in but
+   shallow today. The owner-shaped version: the user explicitly agrees to a
+   scan of installed programs, available models, and hardware, so tool
+   declarations can be probe-verified rather than bare claims. Never a
+   network call; the scan result is evidence the owner inspects first.
+7. **Cloud remotes for Traveler exchange** - today Travelers move as files
+   by hand. GitHub/cloud-storage remotes as governed send/receive endpoints;
+   the anchor --publish url concept already exists for attestations.
 
 ## 7a. The update channel, repaired (2027-01-02)
 
