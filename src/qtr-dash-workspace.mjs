@@ -47,9 +47,9 @@ export const SIGNIN_HTML = `<div id="signin" class="signin" hidden><main class="
 <div class="signin-art"><div class="brand">${LOGO}<span>Quittary</span></div>${ART.replace('id="qDots"', 'id="qDotsSignin"').replace('url(#qDots)', 'url(#qDotsSignin)')}</div>
 <form id="loginform">
 <h1>Sign in</h1>
-<label for="lu">Username</label><input id="lu" autocomplete="username" required>
-<label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required>
-<label for="lf">Authentication code <span class="msg">(only if two-factor is on)</span></label><input id="lf" autocomplete="one-time-code">
+<label for="lu">Username</label><input id="lu" name="username" autocomplete="username" required>
+<label for="lp">Password</label><input id="lp" name="password" type="password" autocomplete="current-password" required>
+<label for="lf">Authentication code <span class="msg">(only if two-factor is on)</span></label><input id="lf" name="otp" autocomplete="one-time-code">
 <button type="submit" class="btn gold">Sign in</button>
 <p id="lmsg" class="msg bad" role="alert"></p>
 <p id="loginstatus" class="msg" role="status"></p>
