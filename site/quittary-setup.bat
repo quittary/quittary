@@ -2,11 +2,11 @@
 setlocal EnableExtensions DisableDelayedExpansion
 title Quittary setup
 
-rem Installs Quittary 0.4.0 into your user folder and opens the dashboard.
+rem Installs Quittary 0.5.0 into your user folder and opens the dashboard.
 rem No administrator rights, no global install. Safe to run again.
 
 set "QDIR=%USERPROFILE%\.quittary"
-set "APP=%QDIR%\app-0.4.0"
+set "APP=%QDIR%\app-0.5.0"
 set "PKG=%APP%\node_modules\quittary"
 set "WS=%QDIR%\workspace"
 
@@ -41,13 +41,13 @@ set "PATH=%NODEDIR%;%PATH%"
 
 :have_node
 call :installed && goto :have_package
-echo [2/3] installing quittary@0.4.0
-call npm.cmd install --prefix "%APP%" --ignore-scripts --no-fund --no-audit --no-save quittary@0.4.0 || goto :no_package
+echo [2/3] installing quittary@0.5.0
+call npm.cmd install --prefix "%APP%" --ignore-scripts --no-fund --no-audit --no-save quittary@0.5.0 || goto :no_package
 call :installed || goto :no_package
 goto :workspace
 
 :have_package
-echo [2/3] quittary 0.4.0 is already installed
+echo [2/3] quittary 0.5.0 is already installed
 
 :workspace
 if exist "%WS%\state" if not exist "%WS%\state\tree.json" goto :fail
@@ -68,7 +68,7 @@ exit /b 0
 :installed
 if not exist "%PKG%\qtr.mjs" exit /b 1
 if not exist "%PKG%\src\qtr-continuity.mjs" exit /b 1
-node -e "process.exit(require(process.argv[1]).version==='0.4.0'?0:1)" "%PKG%\package.json"
+node -e "process.exit(require(process.argv[1]).version==='0.5.0'?0:1)" "%PKG%\package.json"
 exit /b %errorlevel%
 
 :portable
@@ -92,7 +92,7 @@ rmdir /s /q "%TMPD%" 2>nul
 exit /b 1
 
 :no_package
-echo   quittary 0.4.0 could not be installed. Nothing older will be used.
+echo   quittary 0.5.0 could not be installed. Nothing older will be used.
 
 :fail
 echo.
