@@ -87,5 +87,19 @@ export QTR_ROOT
 [ -f "$WS/state/tree.json" ] || node "$PKG/qtr.mjs" init
 [ -f "$WS/state/tree.json" ] || stop "Setup is not complete. Run this script again and answer the prompts."
 
+# Leave a way back: a small launcher that reopens the dashboard any time.
+cat > "$QDIR/quittary-dashboard.sh" <<'LAUNCHER'
+#!/bin/sh
+# Reopens the Quittary dashboard. Safe to run any time.
+QDIR="$HOME/.quittary"
+for d in "$QDIR"/node-v*/bin; do [ -x "$d/node" ] && PATH="$d:$PATH"; done
+export PATH
+cd "$QDIR/workspace" || { echo "No workspace - run the Quittary installer first."; exit 1; }
+echo "Starting the Quittary dashboard - Ctrl+C stops it."
+QTR_ROOT="$QDIR/workspace" exec node "$QDIR/app-0.5.0/node_modules/quittary/qtr.mjs" serve --port 4173 --open --existing
+LAUNCHER
+chmod +x "$QDIR/quittary-dashboard.sh" 2>/dev/null || true
+echo "  To come back later, run: $QDIR/quittary-dashboard.sh"
+
 echo "[3/3] starting the dashboard - keep this window open, Ctrl+C stops it"
 exec node "$PKG/qtr.mjs" serve --port 4173 --open --existing

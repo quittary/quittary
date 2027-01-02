@@ -175,8 +175,10 @@ switch (cmd) {
         t.saveTree(t.createTree({ adminId: admin, adminPassword: pw }), ROOT);
         console.log(`tree created - admin '${admin}'. Sign in on the dashboard or checkout with -u ${admin} -p <pw>`);
         if (!flag('--admin') && process.stdin.isTTY && process.stderr.isTTY) {
-          const yn = await promptLine('  enroll in two-factor now? [Y/n] ');
-          if (!/^n/i.test(yn)) {
+          // Default is NO: a careless Enter must not enroll 2FA the user never
+          // scanned - that locks them out of the dashboard they just created.
+          const yn = await promptLine('  enroll in two-factor now? [y/N] ');
+          if (/^y/i.test(yn.trim())) {
             const tree = t.loadTree(ROOT);
             const enr = t.enroll2fa(tree, admin);
             t.saveTree(tree, ROOT);
