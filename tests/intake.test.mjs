@@ -226,3 +226,17 @@ test('qtr plan intake prints the evidence and checks a saved reply without writi
   assert.ok(!existsSync(join(elsewhere, 'state')));
   assert.equal(readFileSync(file, 'utf8').length > 0, true);
 });
+
+test('services thread through review as optional strings, malformed rejected', (t) => {
+  const root = sample(t);
+  const packet = prepareIntake(root);
+  const withServices = reviewIntake(packet, reply(packet, (b) => {
+    b.deliverables[0].requires.services = ['stripe-key', 'github-repo-write'];
+  }));
+  assert.deepEqual(withServices.deliverables[0].requires.services, ['stripe-key', 'github-repo-write']);
+  // absent is fine - most steps need no external service
+  const without = reviewIntake(packet, reply(packet));
+  assert.equal(without.deliverables[0].requires.services, undefined);
+  // malformed: non-array fails the strict rebuild
+  assert.throws(() => reviewIntake(packet, reply(packet, (b) => { b.deliverables[0].requires.services = 'stripe-key'; })), /qtr-/);
+});

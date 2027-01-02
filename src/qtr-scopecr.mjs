@@ -46,7 +46,7 @@ const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
 // docs: [{name, text|sha256}] - supporting material travels with the
 // request record; contents are hashed for the transparency trail.
 export function submitScopeChange(tree, root, actorToken, {
-  project_id, summary, deliverables = null, run_policy = null, docs = [],
+  project_id, summary, deliverables = null, run_policy = null, docs = [], perimeter = null,
 }) {
   const { user: actor } = verifySession(tree, actorToken);
   const p = tree.projects[project_id];
@@ -59,6 +59,24 @@ export function submitScopeChange(tree, root, actorToken, {
   if (run_policy !== null) validateRunPolicy(run_policy);
   if (deliverables === null && run_policy === null)
     fail('a scope change must carry deliverables or run_policy changes');
+  // perimeter: founding-time boundary fields - validated here so a malformed
+  // proposal never reaches the decision queue. Only meaningful on the first
+  // (founding) approval; later changes go through the governed mutators.
+  if (perimeter !== null) {
+    if (!perimeter || typeof perimeter !== 'object' || Array.isArray(perimeter)) fail('perimeter must be an object');
+    for (const k of Object.keys(perimeter)) {
+      if (!['allowed_tools', 'network', 'paid', 'never_include', 'extra_dirs'].includes(k))
+        fail('unknown perimeter field ' + k);
+    }
+    for (const k of ['allowed_tools', 'never_include', 'extra_dirs']) {
+      if (perimeter[k] !== undefined
+          && (!Array.isArray(perimeter[k]) || perimeter[k].some((x) => typeof x !== 'string' || !x.trim() || x.length > 300)))
+        fail('perimeter.' + k + ' must be an array of short strings');
+    }
+    for (const k of ['network', 'paid']) {
+      if (perimeter[k] !== undefined && typeof perimeter[k] !== 'boolean') fail('perimeter.' + k + ' must be a boolean');
+    }
+  }
   const dir = p.canonical_root;
   const data = loadRequests(dir);
   const request_id = `scr_${randomBytes(8).toString('hex')}`;
@@ -66,6 +84,7 @@ export function submitScopeChange(tree, root, actorToken, {
     request_id, project_id,
     summary: String(summary),
     deliverables, run_policy,
+    ...(perimeter ? { perimeter } : {}),
     docs: docs.map((d) => ({
       name: String(d.name || 'doc'),
       sha256: d.sha256 || (d.text ? sha(d.text) : null),
@@ -112,9 +131,15 @@ export function decideScopeChange(tree, root, actorToken, {
     // that signature exists there are no deliverables to re-evaluate.
     const founding = !existsSync(join(dir, 'state', 'scope.json'));
     if (founding) {
+      const perim = req.perimeter || {};
+      const dirs = [...new Set([dir, ...(perim.extra_dirs || [])])];
       const manifest = createScopeManifest({
         project_id,
-        allowed_dirs: [dir],
+        allowed_dirs: dirs,
+        allowed_tools: perim.allowed_tools || [],
+        network: perim.network === true,
+        paid: perim.paid === true,
+        never_include: perim.never_include || [],
         deliverables: req.deliverables || [],
         run_policy: req.run_policy || { mode: 'barrier', skip: [] },
         approver: actor.user_id,

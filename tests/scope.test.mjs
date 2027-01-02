@@ -129,3 +129,37 @@ test('audit entries carry seq, prev_hash, hash', () => {
     assert.equal(entries.length, 2);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
+
+test('deliverable acceptance and services validate as optional first-class fields', () => {
+  // acceptance: string when present, optional when absent
+  const base = { project_id: 'ok-proj' };
+  const good = createScopeManifest({
+    ...base,
+    deliverables: [
+      { id: 'dl-one', name: 'First step', acceptance: 'the file exists and parses', requires: { tools: ['node'], services: ['stripe-key', 'github-repo-write'], decisions: [], questions: [], depends_on: [] } },
+      { id: 'dl-two', name: 'Second step', requires: { depends_on: [{ id: 'dl-one', strength: 'hard' }] } },
+    ],
+  });
+  assert.equal(good.deliverables[0].acceptance, 'the file exists and parses');
+  assert.deepEqual(good.deliverables[0].requires.services, ['stripe-key', 'github-repo-write']);
+  // acceptance absent is fine - but it means no machine closure is possible
+  assert.equal(good.deliverables[1].acceptance, undefined);
+  // malformed variants fail closed
+  assert.throws(() => createScopeManifest({
+    ...base,
+    deliverables: [{ id: 'dl-x', name: 'x', acceptance: 42 }],
+  }), /acceptance must be a string/);
+  assert.throws(() => createScopeManifest({
+    ...base,
+    deliverables: [{ id: 'dl-x', name: 'x', requires: { services: 'stripe-key' } }],
+  }), /services must be an array/);
+  assert.throws(() => createScopeManifest({
+    ...base,
+    deliverables: [{ id: 'dl-x', name: 'x', requires: { services: [''] } }],
+  }), /services entries must be non-empty strings/);
+  // a service entry never carries a secret-shaped object - strings only
+  assert.throws(() => createScopeManifest({
+    ...base,
+    deliverables: [{ id: 'dl-x', name: 'x', requires: { services: [{ id: 'stripe-key' }] } }],
+  }), /services entries must be non-empty strings/);
+});

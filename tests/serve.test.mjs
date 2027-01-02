@@ -676,3 +676,172 @@ test('non-top user sees nonempty queue items only for assigned projects, not una
   const afterSpendIds = (after.queues?.spend || []).map((x) => x.project_id).sort();
   assert.deepEqual(afterSpendIds, ['assigned-p'], 'revoked project disappears from queue on next request while assigned project stays');
 });
+
+test('folder browse lists directories only, hides system secret dirs, gates access', async () => {
+  const dir = project();
+  let server;
+  try {
+    const { createTree, saveTree, registerTreeProject } = await import('../src/qtr-tree.mjs');
+    const t = createTree({ adminId: 'nate', adminPassword: 'pw-1' });
+    saveTree(t, dir);
+    registerTreeProject(t, dir, { project_id: 'quittary', canonical_root: dir, required_clearance: 'viewer', locker_tools: [] });
+    // a navigation playground: dirs visible, files invisible, .ssh hidden
+    mkdirSync(join(dir, 'play', 'alpha'), { recursive: true });
+    mkdirSync(join(dir, 'play', 'beta'), { recursive: true });
+    mkdirSync(join(dir, 'play', '.ssh'), { recursive: true });
+    writeFileSync(join(dir, 'play', 'readme.txt'), 'not a directory - must not appear');
+    server = await startServer(dir, { port: 0 });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const post = (p, b, tok) => fetch(`${base}${p}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-qtr-session': tok || '' },
+      body: JSON.stringify(b),
+    }).then((r) => r.json());
+    const { token } = await post('/api/auth', { user_id: 'nate', password: 'pw-1' });
+
+    const res = await post('/api/admin/browse', { path: join(dir, 'play') }, token);
+    const names = res.entries.map((e) => e.name);
+    assert.ok(names.includes('alpha') && names.includes('beta'), 'directories listed');
+    assert.ok(!names.includes('readme.txt'), 'files never listed');
+    assert.ok(!names.includes('.ssh'), 'system secret dirs hidden');
+    assert.equal(res.parent ? 1 : 0, 1, 'parent provided for navigation');
+
+    // wrong credentials: nothing
+    const denied = await post('/api/admin/browse', { path: join(dir, 'play') });
+    assert.ok(denied.error);
+    // nonsense paths get honest errors, never crashes or leaks
+    const missing = await post('/api/admin/browse', { path: join(dir, 'no-such-place') }, token);
+    assert.ok(/does not exist/.test(missing.error));
+    const relative = await post('/api/admin/browse', { path: 'play' }, token);
+    assert.ok(relative.error);
+    const file = await post('/api/admin/browse', { path: join(dir, 'play', 'readme.txt') }, token);
+    assert.ok(/not a folder/.test(file.error));
+    // root level responds with something navigable on every platform
+    const roots = await post('/api/admin/browse', { path: '' }, token);
+    assert.ok(roots.entries.length >= 1);
+  } finally {
+    if (server) await new Promise((r) => server.close(r));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('inception endpoint mints a governed project and refuses malformed plans', async () => {
+  const dir = project();
+  let server;
+  const target = mkdtempSync(join(tmpdir(), 'qtr-incept-t-'));
+  writeFileSync(join(target, 'README.md'), '# Inception target\n');
+  try {
+    const { createTree, saveTree } = await import('../src/qtr-tree.mjs');
+    const t = createTree({ adminId: 'nate', adminPassword: 'pw-1' });
+    saveTree(t, dir);
+    server = await startServer(dir, { port: 0 });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const post = (p, b, tok) => fetch(`${base}${p}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-qtr-session': tok || '' },
+      body: JSON.stringify(b),
+    }).then((r) => r.json());
+    const { token } = await post('/api/auth', { user_id: 'nate', password: 'pw-1' });
+
+    const plan = {
+      project_id: 'clip-pipe', name: 'Clip pipeline', canonical_root: target,
+      objective: 'clips get queued for upload automatically',
+      constraints: ['never upload raw clips publicly'],
+      deliverables: [
+        { id: 'dl-watch', name: 'watch recordings', acceptance: 'queue entry appears', who: 'agent', where: 'local',
+          requires: { human_input: false, tools: ['node'], services: [], decisions: [], questions: [], depends_on: [] } },
+        { id: 'dl-upload', name: 'upload queued clips', acceptance: 'confirmation logged', who: 'joint', where: 'local',
+          requires: { human_input: false, tools: ['node'], services: ['youtube-upload'], decisions: [], questions: [], depends_on: [{ id: 'dl-watch', strength: 'hard' }] } },
+      ],
+      run_policy: { mode: 'barrier', skip: [] },
+      perimeter: { allowed_tools: ['node'], network: true, paid: false, never_include: ['*.pem'], extra_dirs: [] },
+    };
+
+    // happy path: one call mints the whole birth certificate
+    const r = await post('/api/admin/incept', plan, token);
+    assert.equal(r.project_id, 'clip-pipe');
+    assert.equal(r.approved, true);
+    const scope = JSON.parse(readFileSync(join(target, 'state', 'scope.json'), 'utf8'));
+    assert.equal(scope.manifest.deliverables.length, 2);
+    assert.equal(scope.manifest.network, true);
+    assert.deepEqual(scope.manifest.allowed_tools, ['node']);
+    assert.equal(scope.manifest.deliverables[1].requires.services[0], 'youtube-upload');
+    assert.equal(scope.manifest.deliverables[0].acceptance, 'queue entry appears');
+    assert.ok(scope.signature, 'founding manifest is signed');
+    const cont = JSON.parse(readFileSync(join(target, 'state', 'continuity.json'), 'utf8'));
+    assert.equal(cont.objective, 'clips get queued for upload automatically');
+    assert.match(cont.constraints, /never upload raw/);
+    assert.ok(existsSync(join(target, 'state', 'registry.json')));
+    // the transparency record: the founding CR is on file, approved
+    const reqs = JSON.parse(readFileSync(join(target, 'state', 'scope-requests.json'), 'utf8'));
+    const founding = Object.values(reqs.requests)[0];
+    assert.equal(founding.status, 'approved');
+    assert.match(founding.summary, /founding inception/);
+
+    // refusal matrix: nothing writes when the plan is malformed
+    const t2 = mkdtempSync(join(tmpdir(), 'qtr-incept-t2-'));
+    const bads = {
+      'unknown field': { ...plan, project_id: 'p2', canonical_root: t2, hack: true },
+      'missing objective': { ...plan, project_id: 'p2', canonical_root: t2, objective: '  ' },
+      'no steps': { ...plan, project_id: 'p2', canonical_root: t2, deliverables: [] },
+      'dep on unknown step': { ...plan, project_id: 'p2', canonical_root: t2,
+        deliverables: [{ id: 'dl-x', name: 'x', requires: { depends_on: [{ id: 'dl-ghost', strength: 'hard' }] } }] },
+      'self dependency': { ...plan, project_id: 'p2', canonical_root: t2,
+        deliverables: [{ id: 'dl-x', name: 'x', requires: { depends_on: [{ id: 'dl-x', strength: 'hard' }] } }] },
+      'bad run policy': { ...plan, project_id: 'p2', canonical_root: t2, run_policy: { mode: 'yeet' } },
+    };
+    for (const [name, body] of Object.entries(bads)) {
+      const res = await post('/api/admin/incept', body, token);
+      assert.ok(res.error, name + ' must be refused');
+      assert.ok(!existsSync(join(t2, 'state', 'scope.json')), name + ' must not mint');
+    }
+    // no auth: nothing
+    const unauth = await post('/api/admin/incept', plan);
+    assert.ok(unauth.error);
+  } finally {
+    if (server) await new Promise((r) => server.close(r));
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(target, { recursive: true, force: true });
+  }
+});
+
+test('inception creates the project folder for idea-only seeds, one level deep only', async () => {
+  const dir = project();
+  let server;
+  const parent = mkdtempSync(join(tmpdir(), 'qtr-incept-parent-'));
+  try {
+    const { createTree, saveTree } = await import('../src/qtr-tree.mjs');
+    const t = createTree({ adminId: 'nate', adminPassword: 'pw-1' });
+    saveTree(t, dir);
+    server = await startServer(dir, { port: 0 });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const post = (p, b, tok) => fetch(`${base}${p}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-qtr-session': tok || '' },
+      body: JSON.stringify(b),
+    }).then((r) => r.json());
+    const { token } = await post('/api/auth', { user_id: 'nate', password: 'pw-1' });
+    const plan = (root, pid) => ({
+      project_id: pid, name: pid, canonical_root: root,
+      objective: 'a brand new project from an idea alone',
+      constraints: [],
+      deliverables: [{ id: 'dl-first', name: 'first step', acceptance: 'it exists',
+        requires: { human_input: false, tools: [], services: [], decisions: [], questions: [], depends_on: [] } }],
+      run_policy: { mode: 'barrier', skip: [] },
+      perimeter: { allowed_tools: [], network: false, paid: false, never_include: [], extra_dirs: [] },
+    });
+
+    // one level inside an existing parent: created and incepted
+    const fresh = join(parent, 'brand-new-project');
+    const r = await post('/api/admin/incept', plan(fresh, 'fresh-proj'), token);
+    assert.equal(r.project_id, 'fresh-proj');
+    assert.ok(existsSync(join(fresh, 'state', 'scope.json')), 'manifest minted in the created folder');
+
+    // two levels deep: refused, nothing created
+    const deep = join(parent, 'no-such-parent', 'child');
+    const r2 = await post('/api/admin/incept', plan(deep, 'deep-proj'), token);
+    assert.ok(r2.error);
+    assert.ok(!existsSync(join(parent, 'no-such-parent')), 'never creates a chain of folders');
+  } finally {
+    if (server) await new Promise((r) => server.close(r));
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(parent, { recursive: true, force: true });
+  }
+});

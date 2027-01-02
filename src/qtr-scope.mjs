@@ -155,13 +155,27 @@ export function validateDeliverable(d) {
     fail(`bad deliverable id '${d && d.id}'`);
   if (typeof d.name !== 'string' || !d.name.trim())
     fail(`deliverable '${d.id}' needs a name`);
+  // acceptance: the observable proof of completion for this step, in plain
+  // text. Optional - but a step without one can never be machine-closed,
+  // only narrated as done. First-class in the signed perimeter so that what
+  // 'done' means is part of what the signature attests.
+  if (d.acceptance !== undefined && typeof d.acceptance !== 'string')
+    fail(`deliverable '${d.id}' acceptance must be a string`);
   // requires is OPTIONAL - its absence means the deliverable is
   // human-gated (the runner refuses auto/auto-skip when any are missing).
   const r = d.requires;
   if (r === undefined) return true;
   if (!r || typeof r !== 'object') fail(`deliverable '${d.id}' has a malformed requires block`);
-  for (const k of ['decisions', 'tools', 'questions']) {
+  for (const k of ['decisions', 'tools', 'questions', 'services']) {
     if (r[k] !== undefined && !Array.isArray(r[k])) fail(`${d.id}.requires.${k} must be an array`);
+  }
+  // services: named external access the step needs ('stripe-key',
+  // 'github-repo-write'). Plain strings, no secrets - the manifest says
+  // WHAT access is needed; the secrets themselves never live here.
+  if (Array.isArray(r.services)) {
+    for (const s of r.services) {
+      if (typeof s !== 'string' || !s.trim()) fail(`${d.id}.requires.services entries must be non-empty strings`);
+    }
   }
   if (r.complexity !== undefined && !COMPLEXITY_LEVELS.includes(r.complexity))
     fail(`${d.id}.requires.complexity must be low, medium or high`);
