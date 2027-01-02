@@ -69,7 +69,8 @@ export function renderManage(s, force) {
       + (o.access.sessions.map((x) => '<div class="item"><span class="grow"><b>' + esc(x.user_id) + '</b></span><span class="mono">in ' + esc(x.issued_at.slice(11, 19)) + 'Z · out ' + esc(x.expires_at.slice(11, 19)) + 'Z</span></div>').join('') || '<p class="msg">No live sessions.</p>')
       + '</div><div class="card"><h2>Roster</h2>' + o.access.users.map((u) => '<div class="item"><span class="chip">' + esc(u.clearance) + '</span><span class="grow"><b>' + esc(u.user_id) + '</b> <span class="msg">' + esc(u.kind) + '</span>'
         + '<span class="msg" style="display:block">' + esc(u.assigned && u.assigned.length ? u.assigned.join(', ') : 'no projects') + (u.disclosed_paths ? ' · ' + esc(u.disclosed_paths) + ' paths disclosed' : '') + '</span></span>'
-        + '<span class="mono">' + (u.two_factor ? '2FA · ' : '') + (u.status !== 'active' ? esc(u.status) + ' · ' : '') + 'trust ' + esc(u.trust.band) + ' ' + esc(u.trust.score.toFixed(2)) + '</span></div>').join('') + '</div>', force);
+        + '<span class="mono">' + (u.two_factor ? '2FA · ' : '') + (u.status !== 'active' ? esc(u.status) + ' · ' : '') + 'trust ' + esc(u.trust.band) + ' ' + esc(u.trust.score.toFixed(2)) + '</span></div>').join('')
+        + (manage ? '<p class="msg" style="margin-top:10px">Permissions, assignment, approval and removal are under <b>Administration</b> in the rail.</p>' : '') + '</div>', force);
   }
   if (o.locker) {
     const k = o.locker;
@@ -93,11 +94,17 @@ export function renderManage(s, force) {
     + (u.status === 'pending'
       ? '<button type="button" class="btn small gold" data-approve="' + esc(u.user_id) + '">Approve</button><button type="button" class="btn small" data-deny="' + esc(u.user_id) + '">Decline</button>'
       : (options ? '<span class="inline" data-nodirty style="margin:0"><select aria-label="Project for ' + esc(u.user_id) + '">' + options + '</select><button type="button" class="btn small" data-assign="' + esc(u.user_id) + '">Assign</button></span>' : '')
+        + (s.viewer_clearance === 'owner' && u.user_id !== s.tree.admin_id
+          ? '<span class="inline" data-nodirty style="margin:0"><select aria-label="Permissions for ' + esc(u.user_id) + '">'
+            + (['master', 'owner'].includes(u.clearance) ? '<option selected disabled>' + esc(u.clearance) + '</option>' : '')
+            + ['viewer', 'operator', 'admin'].map((c) => '<option' + (u.clearance === c ? ' selected' : '') + '>' + c + '</option>').join('')
+            + '</select><button type="button" class="btn small" data-setclear="' + esc(u.user_id) + '">Set</button></span>' : '')
         + (u.user_id !== s.tree.admin_id ? '<button type="button" class="btn small" data-lock="' + esc(u.user_id) + '" data-locked="' + (u.status === 'active') + '">' + (u.status === 'active' ? 'Lock' : 'Unlock') + '</button>' : '')) + '</div>').join(''), force);
   paint($('tprojects'), s.tree.projects.map((p) => '<div class="item"><span class="grow"><b>' + esc(p.project_id) + '</b><span class="msg" style="display:block">' + esc(p.required_clearance) + ' · tools: ' + esc(p.locker_tools.join(', ') || 'none') + ' · ' + esc(p.description_ref || 'no description file') + '</span></span>'
     + (p.checked_out_by ? '<span class="chip warn">Checked out by ' + esc(p.checked_out_by) + '</span>'
       : p.require_2fa ? '<button type="button" class="btn small" data-open="' + esc(p.project_id) + '">Open to check out</button>'
-        : '<button type="button" class="btn small" data-co="' + esc(p.project_id) + '">Check out</button>') + '</div>').join('') || '<p class="msg">No projects enrolled.</p>', force);
+        : '<button type="button" class="btn small" data-co="' + esc(p.project_id) + '">Check out</button>')
+    + (['master', 'owner'].includes(s.viewer_clearance) ? '<button type="button" class="btn small" data-projdel="' + esc(p.project_id) + '" title="Remove this project from the workspace. The folder on disk is never touched.">Remove</button>' : '') + '</div>').join('') || '<p class="msg">No projects enrolled.</p>', force);
 }
 
 export function portfolioReport() {
@@ -209,6 +216,16 @@ export function wireManage() {
       const r = await api('/api/admin/decide-user', { user_id: d.deny, approve: false });
       if (!r.error) await load(true);
       report('admmsg', r, !r.error, d.deny + ' declined and removed.');
+    } else if (d.setclear) {
+      const clearance = b.previousElementSibling.value;
+      const r = await api('/api/admin/set-clearance', { user_id: d.setclear, clearance });
+      if (!r.error) await load(true);
+      report('admmsg', r, !r.error, d.setclear + ' is now ' + clearance + '. The change applies immediately, sessions included.');
+    } else if (d.projdel) {
+      if (!window.confirm('Remove ' + d.projdel + ' from this workspace?\n\nThe folder on disk is never touched. Assignments end, live checkouts and tool grants are revoked, and the signed audit chain keeps a record that this happened.')) return;
+      const r = await api('/api/admin/delete-project', { project_id: d.projdel, confirm: true });
+      if (!r.error) await load(true);
+      report('admmsg', r, !r.error, d.projdel + ' removed from the workspace. Its folder is untouched.');
     } else if (d.lock) {
       const r = await api('/api/admin/lock-user', { user_id: d.lock, locked: d.locked === 'true' });
       report('admmsg', r, !r.error, d.lock + (d.locked === 'true' ? ' locked.' : ' unlocked.'));

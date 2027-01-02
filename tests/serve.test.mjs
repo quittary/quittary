@@ -1004,6 +1004,67 @@ test('restart-update: refusal matrix holds; the happy path is the live handoff',
   }
 });
 
+test('set-clearance and delete-project: owner authority with honest limits', async () => {
+  const dir = project();
+  let server;
+  try {
+    const { createTree, saveTree, addUser, verifySession } = await import('../src/qtr-tree.mjs');
+    const t = createTree({ adminId: 'nate', adminPassword: 'pw-1' });
+    addUser(t, { user_id: 'worker', password: 'pw-2', clearance: 'viewer' });
+    saveTree(t, dir);
+    server = await startServer(dir, { port: 0 });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const post = (p, b, tok, extraHeaders = {}) => fetch(`${base}${p}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-qtr-session': tok || '', origin: base, ...extraHeaders },
+      body: JSON.stringify(b),
+    }).then((r) => r.json());
+    const { token } = await post('/api/auth', { user_id: 'nate', password: 'pw-1' });
+    const { token: wtoken } = await post('/api/auth', { user_id: 'worker', password: 'pw-2' });
+
+    // enroll a project to delete later
+    const projdir = join(dir, 'someproj');
+    mkdirSync(projdir, { recursive: true });
+    writeFileSync(join(projdir, 'README.md'), '# test');
+    const pid = 'someproj';
+    const enr = await post('/api/admin/enroll', { project_id: pid, canonical_root: projdir }, token);
+    assert.ok(!enr.error, 'enroll works: ' + JSON.stringify(enr));
+
+    // ---- set-clearance ----
+    const nonowner = await post('/api/admin/set-clearance', { user_id: 'nate', clearance: 'admin' }, wtoken);
+    assert.ok(nonowner.error, 'non-owner cannot set clearance');
+    const selfowner = await post('/api/admin/set-clearance', { user_id: 'nate', clearance: 'admin' }, token);
+    assert.ok(selfowner.error && selfowner.error.includes('owner'), 'the owner cannot be re-cleared');
+    const tomaster = await post('/api/admin/set-clearance', { user_id: 'worker', clearance: 'master' }, token);
+    assert.ok(tomaster.error, 'master is never a target here');
+    const badlevel = await post('/api/admin/set-clearance', { user_id: 'worker', clearance: 'superuser' }, token);
+    assert.ok(badlevel.error, 'unknown clearance refused');
+    const inj = await post('/api/admin/set-clearance', { user_id: 'worker', clearance: 'admin', evil: 1 }, token);
+    assert.ok(inj.error, 'injection field refused');
+    const promoted = await post('/api/admin/set-clearance', { user_id: 'worker', clearance: 'operator' }, token);
+    assert.strictEqual(promoted.clearance, 'operator', 'promotion lands');
+    // live effect: the existing session resolves the new clearance immediately
+    const treeNow = JSON.parse(readFileSync(join(dir, 'state', 'tree.json'), 'utf8'));
+    assert.strictEqual(treeNow.users.worker.clearance, 'operator', 'tree carries the new clearance');
+
+    // ---- delete-project ----
+    const noconfirm = await post('/api/admin/delete-project', { project_id: pid }, token);
+    assert.ok(noconfirm.error && noconfirm.error.includes('Confirm'), 'unconfirmed deletion refused');
+    const byviewer = await post('/api/admin/delete-project', { project_id: pid, confirm: true }, wtoken);
+    assert.ok(byviewer.error, 'operator cannot delete projects');
+    const ghost = await post('/api/admin/delete-project', { project_id: 'no-such', confirm: true }, token);
+    assert.ok(ghost.error, 'unknown project refused');
+    const gone = await post('/api/admin/delete-project', { project_id: pid, confirm: true }, token);
+    assert.strictEqual(gone.deleted, pid, 'deletion lands');
+    const treeAfter = JSON.parse(readFileSync(join(dir, 'state', 'tree.json'), 'utf8'));
+    assert.ok(!treeAfter.projects[pid], 'project unregistered from the tree');
+    assert.ok(existsSync(join(projdir, 'README.md')), 'the folder on disk is never touched');
+  } finally {
+    if (server) await new Promise((r) => server.close(r));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('inception creates the project folder for idea-only seeds, one level deep only', async () => {
   const dir = project();
   let server;

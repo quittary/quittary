@@ -22,6 +22,7 @@ import {
   registerSelfUser, decidePendingUser, treeAudit,
   isTop, isAdminFor, canDo, roster,
   setProjectBrief, markDeliverable, grantMaster, MASTER_WARNING, setLifecycle,
+  setClearance, deleteProject,
 } from './qtr-tree.mjs';
 import { pinSignerKey, exportBundle, scanForSecrets, importBundleText } from './qtr-bundle.mjs';
 import { lockTraveler } from './qtr-travel-lock.mjs';
@@ -1042,6 +1043,23 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
           }
           case '/api/admin/assign': {
             return assignProject(tree, root, req.headers['x-qtr-session'], body);
+          }
+          case '/api/admin/set-clearance': {
+            // Owner-only inside; exact shape here - the body carries nothing
+            // but the target and the new level.
+            if (!body || Object.keys(body).some((k) => !['user_id', 'clearance'].includes(k))) return { error: 'unexpected field in request' };
+            if (typeof body.user_id !== 'string' || typeof body.clearance !== 'string') return { error: 'user_id and clearance required' };
+            const r = setClearance(tree, root, req.headers['x-qtr-session'], { user_id: body.user_id, clearance: body.clearance });
+            return { user_id: r.user_id, clearance: r.clearance };
+          }
+          case '/api/admin/delete-project': {
+            // Unregisters the project - never touches the folder on disk.
+            // Master/owner inside via the delete-project capability, exactly
+            // as the capability model was drawn.
+            if (!body || Object.keys(body).some((k) => !['project_id', 'confirm'].includes(k))) return { error: 'unexpected field in request' };
+            if (typeof body.project_id !== 'string' || !tree.projects[body.project_id]) return { error: 'unknown project' };
+            if (body.confirm !== true) return { error: 'Confirm the removal.' };
+            return deleteProject(tree, root, req.headers['x-qtr-session'], { project_id: body.project_id });
           }
           case '/api/admin/locker-declare': {
             const t = declareLockerTool(tree, root, req.headers['x-qtr-session'], {

@@ -81,13 +81,14 @@ const RESTRICTED_ACTIONS = new Set([
   'suspect-quarantine', 'disclosure-cap', 'grant-master', 'verdict-failed',
   'comment-sensitive', 'tool-refused', 'tool-request-refused',
   'tool-material-seal', 'tool-materialize', 'tool-material-revoke',
-  'heartbeats-enabled', 'heartbeats-disabled',
+  'heartbeats-enabled', 'heartbeats-disabled', 'set-clearance', 'delete-project',
 ]);
 const SENSITIVE_CLASS = {
   'remove-user': 'employee-records', 'lock-user': 'employee-records',
-  'unlock-user': 'employee-records',
+  'unlock-user': 'employee-records', 'set-clearance': 'employee-records',
   'checkout-denied': 'security', 'suspect-quarantine': 'security',
   'disclosure-cap': 'security', 'grant-master': 'administration',
+  'delete-project': 'administration',
 };
 export function classifyAction(action) {
   return {
@@ -708,6 +709,86 @@ export function unassignProject(tree, root, actorToken, { user_id, project_id })
     signedAudit(root, { actor: actor.user_id, action: 'checkout-revoked', target: `${user_id}->${project_id}` });
   }
   return p;
+}
+
+// Change a user's clearance after creation. Owner-only: reshuffling
+// authority is the same class of act as minting master, which grantMaster
+// already gates to owner. Constraints:
+// - the owner (tree.admin_id) cannot be edited - the workspace must always
+//   have exactly one owner and that identity is load-bearing;
+// - pending users stay forced-viewer until decided;
+// - master is never a target here - promotion runs through grantMaster's
+//   acknowledge flow. Demoting a master is fine: authority may always be
+//   reduced. Effects are immediate - caps resolve live per request.
+export function setClearance(tree, root, actorToken, { user_id, clearance }) {
+  const { user: actor } = verifySession(tree, actorToken);
+  if (actor.clearance !== 'owner') fail('owner clearance required');
+  if (!['viewer', 'operator', 'admin'].includes(clearance))
+    fail(`clearance here is viewer, operator, or admin - master is granted through its own act`);
+  const u = tree.users[user_id];
+  if (!u) fail(`unknown user '${user_id}'`);
+  if (user_id === tree.admin_id) fail('the owner cannot be re-cleared');
+  if (u.status === 'pending') fail('decide the account first');
+  if (u.clearance === clearance) return u;
+  const from = u.clearance;
+  u.clearance = clearance;
+  // Demotion below master vacates caps that only resolve for the top -
+  // keeping them would look granted while resolving to nothing.
+  if (!isTop(u) && (from === 'master' || from === 'owner')) {
+    u.grants = (u.grants || []).filter((g) => !MASTER_ONLY_CAPS.has(g.cap));
+  }
+  saveTree(tree, root);
+  signedAudit(root, { actor: actor.user_id, action: 'set-clearance', target: `${user_id}:${from}->${clearance}` });
+  return u;
+}
+
+// Remove a project from the workspace tree. This unregisters the project -
+// it never touches the folder on disk, and the audit chain keeps the signed
+// record that the deletion happened. Every assigned user is unwound exactly
+// as unassign does: checkouts revoked, held locker tools released, material
+// grants revoked. Gated by the 'delete-project' capability, which resolves
+// for master/owner only - by design, since the capability model was drawn.
+export function deleteProject(tree, root, actorToken, { project_id }) {
+  const { user: actor } = verifySession(tree, actorToken);
+  if (!canDo(actor, 'delete-project', '*')) fail('master/owner clearance required');
+  const p = tree.projects[project_id];
+  if (!p) fail(`unknown project '${project_id}'`);
+  const nowIso = new Date().toISOString();
+  for (const uid of [...(p.assigned_users || [])]) {
+    const u = tree.users[uid];
+    if (u) u.assigned = (u.assigned || []).filter((x) => x !== project_id);
+  }
+  let revokedCheckouts = 0;
+  for (const [hash, co] of Object.entries(tree.checkouts || {})) {
+    if (co.project_id === project_id) {
+      delete tree.checkouts[hash];
+      revokedCheckouts++;
+    }
+  }
+  if (tree.locker && tree.locker.tools) {
+    for (const tool of Object.values(tree.locker.tools)) {
+      if (tool.checkouts) {
+        for (const [uid, c] of Object.entries(tool.checkouts)) {
+          if (c.project_id === project_id) delete tool.checkouts[uid];
+        }
+      }
+      if (tool.grants) {
+        for (const g of Object.values(tool.grants)) {
+          if (g.project_id === project_id && !g.revoked_at) {
+            g.revoked_at = nowIso;
+            g.revoke_reason = 'project deleted';
+          }
+        }
+      }
+    }
+  }
+  delete tree.projects[project_id];
+  saveTree(tree, root);
+  signedAudit(root, { actor: actor.user_id, action: 'delete-project', target: project_id });
+  if (revokedCheckouts > 0) {
+    signedAudit(root, { actor: actor.user_id, action: 'checkout-revoked', target: `*->${project_id}` });
+  }
+  return { deleted: project_id, unassigned: (p.assigned_users || []).length, revoked_checkouts: revokedCheckouts };
 }
 
 // ---- invites ---------------------------------------------------------------
