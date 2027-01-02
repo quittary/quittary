@@ -266,6 +266,17 @@ legend{padding:0;font:400 19px var(--display)}
 .inceptrack button[aria-current=step] b{background:var(--accent);color:#221a08}
 .card.flat{border-style:dashed;box-shadow:none;margin-top:12px}
 .ipane textarea{width:100%;box-sizing:border-box}
+.fieldhelp{font-size:13px;color:var(--dim);margin:2px 0 4px}
+.stepcard h4{margin:0;font-size:15px}
+.stepcard label{display:block;margin-top:12px}
+.stepcard input:not([type=checkbox]),.stepcard select{width:100%;box-sizing:border-box}
+.stepcard .form-grid input,.stepcard .form-grid select{width:100%}
+.depset{border:1px solid var(--edge);border-radius:10px;margin-top:12px;padding:8px 12px}
+.depset legend{font-size:13px;padding:0 6px}
+.dep-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
+.dep-row select{width:auto;min-width:170px}
+.checkrow{display:flex;align-items:center;gap:8px;margin-top:12px}
+.checkrow input{width:auto}
 @media(forced-colors:active){input[type=checkbox]{appearance:auto}input[type=checkbox]::after{display:none}.navbtn[aria-current=page]{border:1px solid}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 `;
