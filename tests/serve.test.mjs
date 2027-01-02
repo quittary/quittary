@@ -1142,7 +1142,7 @@ test('update handoff: a no---open child survives the busy port and wins the race
   const procs = [];
   const spawnServe = (copy) => {
     const p = spawn(process.execPath, [join(copy, 'qtr.mjs'), 'serve', '--existing', '--port', String(port)], {
-      cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+      cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: true,
       env: { ...process.env, QUITTARY_NO_OPEN: '1' },
     });
     p.out = ''; p.stdout.on('data', (d) => { p.out += d; }); p.stderr.on('data', (d) => { p.out += d; });
@@ -1184,8 +1184,8 @@ test('update handoff: a no---open child survives the busy port and wins the race
     assert.equal(final && final.version, '90.0.1',
       'the child must win the handoff, not crash. child output: ' + (child.out || '').slice(-400));
   } finally {
-    for (const p of procs) { try { p.kill(); } catch {} }
-    await new Promise((r) => setTimeout(r, 400));
+    for (const p of procs) { try { p.kill('SIGKILL'); } catch {} try { p.kill(); } catch {} }
+    await new Promise((r) => setTimeout(r, 800));
     rmSync(dir, { recursive: true, force: true });
     rmSync(pkgroot, { recursive: true, force: true });
   }
