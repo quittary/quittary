@@ -44,7 +44,7 @@ Verify public checks after publishing. Keep paid checkout disabled until the sep
 
 ## Announce each win
 
-- [ ] Confirm the release on GitHub and npm before announcing it. Use the later publication timestamp in UTC for `data-shipped`. Keep previews, pending reviews and plans separate.
+- [ ] Confirm the release on GitHub and npm before announcing it. Write the release record: `node scripts/release-record.mjs <version> --verify-output <public-check-log>` - it collects both publication timestamps, prints the value `data-shipped` must carry, and writes the hash-chained, dated record (with verification evidence) into the private repo. Never reconstruct records after the fact. Keep previews, pending reviews and plans separate.
 - [ ] Update the homepage launch strip, put the new result first in `#shipped` and keep the previous milestone below it. Include one concrete example, a way to try it and a link to the matching release. Retain the full history on GitHub.
 - [ ] Update the default-branch README callout, shipped list and quickstart versions. Link to the tagged guide if the default branch differs. Check the site on a phone and desktop, including the timeless fallback without JavaScript.
 
