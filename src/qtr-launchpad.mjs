@@ -19,7 +19,8 @@
 // install layouts. Nothing foreign is ever touched.
 
 import { constants, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { copyFile, lstat, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { execFile } from 'node:child_process';
@@ -61,13 +62,35 @@ export async function ensureResolver(home) {
 }
 
 // Copy the brand icon into the launchpad home so shortcuts carry identity
-// independent of any versioned install dir. Best-effort: a missing asset
-// never blocks anything.
+// independent of any versioned install dir. The filename carries a content
+// hash: the Windows shell icon cache is keyed by PATH, not content, so
+// replacing quittary.ico in place leaves every machine showing the artwork
+// it first cached. A content-addressed name is a fresh cache key - when the
+// artwork changes the path changes and the new icon appears immediately.
+// The legacy unversioned copy is still written for stray references, and
+// obsolete hashed siblings are swept. Best-effort: a missing asset never
+// blocks anything.
 export async function ensureIcon(home) {
   try {
     const source = new URL('./assets/quittary.ico', import.meta.url);
-    const target = join(home, 'quittary.ico');
-    await copyFile(source, target);
+    const bytes = await readFile(source);
+    const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+    const target = join(home, `quittary-${hash}.ico`);
+    const legacy = join(home, 'quittary.ico');
+    const same = async (p) => {
+      try { return (await readFile(p)).equals(bytes); } catch { return false; }
+    };
+    if (!(await same(target))) await writeFile(target, bytes, { mode: 0o600 });
+    if (!(await same(legacy))) await writeFile(legacy, bytes, { mode: 0o600 });
+    // Sweep obsolete content-addressed siblings - never the live one, never
+    // the legacy fallback, never anything that does not match the pattern.
+    try {
+      for (const entry of await readdir(home)) {
+        if (/^quittary-[0-9a-f]{12}\.ico$/.test(entry) && entry !== `quittary-${hash}.ico`) {
+          await rm(join(home, entry), { force: true });
+        }
+      }
+    } catch { /* sweeping is hygiene, not function */ }
     return target;
   } catch { return null; }
 }

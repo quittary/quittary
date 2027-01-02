@@ -129,29 +129,61 @@ ${WORKSPACE_CLIENT.slice(WORKSPACE_CLIENT.indexOf('function paint('))}`, context
   assert.deepEqual(opened, ['waiting', 'plain', 'waiting']);
 });
 
-test('steps surface their open questions and the answer recorder, escaped', async () => {
+test('steps stage production-shape questions - never [object Object] - escaped', async () => {
   const { stepQuestionsHtml } = await import('../src/qtr-dash-project.mjs');
   globalThis.esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   // A step with nothing waiting renders no answer furniture at all.
   assert.equal(stepQuestionsHtml({ id: 'plain', name: 'Plain', requires: {} }), '');
   assert.equal(stepQuestionsHtml({ id: 'plain', name: 'Plain' }), '');
-  // Questions and decisions render visibly, html-escaped.
+  // Production questions are OBJECTS {id, text, kind?, options?, grant?} -
+  // the regression this test guards: objects rendered as strings produce
+  // '[object Object]' in the UI, which is what shipped before the fix.
   const html = stepQuestionsHtml({
-    id: 'web-upload', name: 'Upload <b>clips',
-    requires: { human_input: true, questions: ['Which <channel>?'], decisions: ['public or unlisted'] },
+    id: 'web-upload', name: 'Upload clips',
+    requires: {
+      human_input: true,
+      questions: [
+        { id: 'q-chan', text: 'Which <channel>?' },
+        { id: 'q-yn', text: 'May it publish?', kind: 'yesno' },
+        { id: 'q-vis', text: 'Visibility?', kind: 'choice', options: ['public', 'unlisted'] },
+      ],
+      decisions: ['publish-target'],
+    },
   });
+  assert.doesNotMatch(html, /\[object Object\]/, 'object questions must never render as [object Object]');
   assert.match(html, /Open questions waiting on you/);
   assert.match(html, /Decisions waiting on you/);
   assert.match(html, /Which &#60;channel&#62;\?/);
-  assert.doesNotMatch(html, /<channel>|<b>clips/);
-  // The recorder is wired to the step: id, name and the honest separation
-  // between answering and done.
-  assert.match(html, /data-ans-btn="web-upload"/);
-  assert.match(html, /data-ans-text="web-upload"/);
-  assert.match(html, /carried in every future agent brief|travels in every future agent brief|Written into the project record as a decision/);
+  assert.doesNotMatch(html, /<channel>/);
+  // Structured kinds render their affordances: yes/no picks, choice options,
+  // and every answer is addressed to its question - deliverable and question
+  // id both ride the record button.
+  assert.match(html, /data-q-value="Yes"/);
+  assert.match(html, /data-q-value="public"/);
+  assert.match(html, /data-q-value="unlisted"/);
+  assert.match(html, /data-q-deliv="web-upload"/);
+  assert.match(html, /data-q-question="q-chan"/);
+  assert.match(html, /data-q-decision="publish-target"/);
+  assert.match(html, /every future agent brief carries them/);
   // human_input alone - no explicit questions - still offers the recorder.
   const flagOnly = stepQuestionsHtml({ id: 's', name: 'S', requires: { human_input: true } });
-  assert.match(flagOnly, /data-ans-btn="s"/);
-  assert.doesNotMatch(flagOnly, /Open questions/);
+  assert.match(flagOnly, /data-q-question="human-input"/);
+  // Permission questions show the grant itself - the consequence, not prose.
+  const perm = stepQuestionsHtml({
+    id: 's', name: 'S',
+    requires: {
+      questions: [{
+        id: 'q-perm', text: 'May the work write outside the project?', kind: 'permission',
+        grant: { allowed_dirs: ['C:\\Users\\x\\Desktop'], network: true },
+      }],
+    },
+  });
+  assert.match(perm, /Approving widens the signed perimeter/);
+  assert.match(perm, /Write access to/);
+  assert.match(perm, /C:\\Users\\x\\Desktop/);
+  assert.match(perm, /Network/);
+  assert.match(perm, /data-q-value="Approve"/);
+  assert.match(perm, /data-q-value="Refuse"/);
+  assert.match(perm, /re-signs the project perimeter/);
   delete globalThis.esc;
 });

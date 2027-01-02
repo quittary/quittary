@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ensureLaunchpad, ensureResolver } from '../src/qtr-launchpad.mjs';
+import { ensureLaunchpad, ensureResolver, ensureIcon } from '../src/qtr-launchpad.mjs';
 
 // The launchpad species under test: versioned-shortcut stranding, missing-
 // shortcut silence, resolver downgrade, foreign-file safety. The containment
@@ -133,3 +133,35 @@ if (process.platform === 'win32') {
     assert.ok(existsSync(join(desktop, 'Quittary.lnk')));
   });
 }
+
+test('the icon is content-addressed: artwork changes mean path changes, stale siblings swept', async t => {
+  // The species: Windows keys its shell icon cache by PATH, so replacing
+  // quittary.ico in place left every machine displaying the first artwork it
+  // ever cached - the user-reported 'icon did not change' of 0.7.x. The fix
+  // makes the filename carry the content hash.
+  const home = mkdtempSync(join(tmpdir(), 'qtr-pad-icon-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const first = await ensureIcon(home);
+  assert.ok(first, 'an icon path is produced');
+  assert.match(first, /quittary-[0-9a-f]{12}\.ico$/, 'the filename carries a content hash');
+  assert.ok(existsSync(first));
+  // the legacy fallback exists with identical content - stray references resolve
+  const legacy = join(home, 'quittary.ico');
+  assert.ok(existsSync(legacy));
+  assert.ok(readFileSync(legacy).equals(readFileSync(first)), 'legacy copy matches');
+  // idempotent: same content, same path, no rewrite churn
+  const again = await ensureIcon(home);
+  assert.equal(again, first);
+  // obsolete hashed siblings are swept, the live one never is
+  const stale = join(home, 'quittary-000000000000.ico');
+  writeFileSync(stale, 'stale');
+  const third = await ensureIcon(home);
+  assert.equal(third, first);
+  assert.ok(!existsSync(stale), 'stale sibling swept');
+  assert.ok(existsSync(first), 'live icon survives the sweep');
+  // foreign files are never touched
+  const foreign = join(home, 'unrelated.ico');
+  writeFileSync(foreign, 'not ours');
+  await ensureIcon(home);
+  assert.ok(existsSync(foreign), 'foreign file untouched');
+});

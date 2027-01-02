@@ -34,6 +34,7 @@ import { INCEPT_CLIENT } from './qtr-dash-incept.mjs';
 import { lockerOf, declareLockerTool, decideLockerTool, individualOwner } from './qtr-locker-gov.mjs';
 import { moderationQueue } from './qtr-comments.mjs';
 import { listScopeRequests, submitScopeChange, decideScopeChange } from './qtr-scopecr.mjs';
+import { answerQuestion } from './qtr-answers.mjs';
 import { spendReport, setBudget, recordSpend } from './qtr-spend.mjs';
 import { subscriptionStatus, reverifySubscription, activatePurchase, maskSerial, issueGrant } from './qtr-license.mjs';
 import { loadLicensorKeys, verifyManifest, validateDeliverables, validateRunPolicy, ensureProjectKeys } from './qtr-scope.mjs';
@@ -817,6 +818,31 @@ if (candidates.length >= 1) record = { version: body.version, cli: candidates.so
             appendAudit(join(root, 'state', 'audit.jsonl'), { actor: user.user_id, action: `continuity-${body.kind}`, target: pid, signingKey: loadProjectSigningKey(root) });
             if (body.kind === 'checkpoint' && soloReportingOwner(tree, user)) completedEvent = 'checkpoint-saved';
             return { ok: true, warning };
+          }
+          case '/api/admin/answer-question': {
+            // Answering a staged question closes it - in the owner-facing
+            // record and the signed manifest alike - and a permission yes
+            // widens the perimeter itself. Everything consequential is
+            // re-read from the project's own signed data inside; the wire
+            // only carries which question and what the human answered.
+            const { user } = session();
+            const pid = String(body.project_id || '');
+            if (!ownsContext(user, pid)) return { error: 'owner or master access required' };
+            if (Object.keys(body).some((k) => !['project_id', 'deliverable_id', 'question_id', 'decision', 'answer', 'elaboration'].includes(k)))
+              return { error: 'project_id, deliverable_id, question_id or decision, answer and optional elaboration only' };
+            try {
+              const r = answerQuestion(tree, root, req.headers['x-qtr-session'], {
+                project_id: pid,
+                deliverable_id: String(body.deliverable_id || ''),
+                question_id: body.question_id !== undefined ? String(body.question_id) : undefined,
+                decision: body.decision !== undefined ? String(body.decision) : undefined,
+                answer: body.answer,
+                elaboration: body.elaboration,
+              });
+              return { ok: true, ...r };
+            } catch (e) {
+              return { error: String(e.message).replace(/^qtr-answers: /, '') };
+            }
           }
           case '/api/admin/example': {
             const { user } = session();

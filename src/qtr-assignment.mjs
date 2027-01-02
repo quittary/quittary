@@ -5,7 +5,7 @@
 
 import { SLUG_PATTERN } from './qtr-identity.mjs';
 import { CAPABILITIES } from './qtr-locker.mjs';
-import { validateDeliverable, COMPLEXITY_LEVELS } from './qtr-scope.mjs';
+import { validateDeliverable, validateQuestion, COMPLEXITY_LEVELS } from './qtr-scope.mjs';
 import { scanForSecrets } from './qtr-bundle.mjs';
 
 export const COST_TIERS = ['low', 'medium', 'high', 'unknown'];
@@ -116,8 +116,19 @@ function requirements(deliverable, { humanInputRequired = false } = {}) {
 
 function projectHolds(deliverable) {
   const r = deliverable.requires || {};
+  // Questions are staged objects validated by the one shared validator
+  // (qtr-scope): {id, text} minimum, kind text/yesno/choice/permission.
+  // Assignment passes the structured shape through untransformed - the
+  // dashboard renders it and the consequence machinery needs it intact.
   const questions = Array.isArray(r.questions)
-    ? r.questions.map((q) => ({ id: q.id, text: q.text }))
+    ? r.questions.map((q) => {
+      validateQuestion(q, 'requires.questions');
+      const out = { id: q.id, text: q.text };
+      if (q.kind !== undefined) out.kind = q.kind;
+      if (q.options !== undefined) out.options = [...q.options];
+      if (q.grant !== undefined) out.grant = JSON.parse(JSON.stringify(q.grant));
+      return out;
+    })
     : [];
   const decisions = Array.isArray(r.decisions)
     ? r.decisions.map((decision, index) => {

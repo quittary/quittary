@@ -5,8 +5,11 @@
 /* eslint-disable no-global-assign */
 
 export function needsText(needs) {
+  // Array entries can be staged objects ({id, text}) as well as strings -
+  // render the text, never the object.
+  const itemText = (item) => (item && typeof item === 'object' ? String(item.text || item.id || '') : String(item));
   return Object.entries(needs || {}).filter(([, v]) => (Array.isArray(v) ? v.length : v))
-    .map(([k, v]) => k + ': ' + (Array.isArray(v) ? v.join(', ') : v)).join(' · ');
+    .map(([k, v]) => k + ': ' + (Array.isArray(v) ? v.map(itemText).filter(Boolean).join(', ') : v)).join(' · ');
 }
 
 export function stopFileCheck() {
@@ -113,19 +116,80 @@ export function newStepId(name, used) {
 // right there. Recording writes a decision checkpoint, so the answer travels
 // in every future agent brief. Marking the step done stays a separate act:
 // the machine never closes on your behalf.
+// Open questions and waiting decisions render where the step lives - staged
+// individually, never as one blob. Questions are {id, text, kind?, options?}:
+// yesno gives Yes/No, choice gives one button per option, anything else is
+// freeform. Structured picks always allow optional elaboration text - the
+// common case is one click, the honest case is never blocked. Recording writes
+// a decision checkpoint naming the question, so the answer travels in every
+// future agent brief. Marking the step done stays a separate act: the machine
+// never closes on your behalf.
+// A permission question shows exactly what approving grants, in the
+// perimeter's own vocabulary - the owner inspects the consequence itself,
+// never just the asking prose.
+function grantTableHtml(grant) {
+  const rows = [];
+  if (Array.isArray(grant.allowed_dirs) && grant.allowed_dirs.length)
+    rows.push('<tr><th>Write access to</th><td>' + grant.allowed_dirs.map((d) => '<code>' + esc(d) + '</code>').join('<br>') + '</td></tr>');
+  if (Array.isArray(grant.allowed_tools) && grant.allowed_tools.length)
+    rows.push('<tr><th>Tools</th><td>' + grant.allowed_tools.map((t) => esc(t)).join(', ') + '</td></tr>');
+  if (grant.network === true) rows.push('<tr><th>Network</th><td>access enabled</td></tr>');
+  if (grant.paid === true) rows.push('<tr><th>Paid services</th><td>enabled</td></tr>');
+  if (!rows.length) return '';
+  return '<table class="q-grant"><caption>Approving widens the signed perimeter:</caption>' + rows.join('') + '</table>';
+}
+
+function questionHtml(x, q) {
+  const key = esc(x.id) + '|' + esc(q.id);
+  const kind = q.kind || 'text';
+  const binaryLabels = kind === 'permission' ? ['Approve', 'Refuse'] : ['Yes', 'No'];
+  const pick = kind === 'yesno' || kind === 'permission'
+    ? '<div class="q-picks" role="group" aria-label="Answer">'
+      + binaryLabels.map((opt) => '<button type="button" class="btn small" data-q-pick="' + key + '" data-q-value="' + esc(opt) + '" aria-pressed="false">' + esc(opt) + '</button>').join('') + '</div>'
+    : kind === 'choice' && Array.isArray(q.options)
+      ? '<div class="q-picks" role="group" aria-label="Answer">'
+        + q.options.map((opt) => '<button type="button" class="btn small" data-q-pick="' + key + '" data-q-value="' + esc(opt) + '" aria-pressed="false">' + esc(opt) + '</button>').join('') + '</div>'
+      : '';
+  const grant = kind === 'permission' && q.grant && typeof q.grant === 'object' ? grantTableHtml(q.grant) : '';
+  const guide = kind === 'text' ? 'Your answer, in your own words' : 'Optional - add detail to your answer';
+  const field = kind === 'text'
+    ? '<textarea rows="3" maxlength="2000" class="q-note" data-q-note="' + key + '" placeholder="' + guide + '"></textarea>'
+    : '<input type="text" maxlength="2000" class="q-note" data-q-note="' + key + '" placeholder="' + guide + '">';
+  const warning = kind === 'permission'
+    ? '<p class="msg q-perm-note">Approving re-signs the project perimeter - the grant becomes true, not merely recorded.</p>' : '';
+  return '<div class="step-question" data-q-wrap="' + key + '">'
+    + '<p class="q-text">' + esc(q.text) + '</p>'
+    + grant
+    + pick
+    + field
+    + '<div class="row"><button type="button" class="btn small dark" data-q-btn="' + key + '" data-q-kind="' + esc(kind) + '" data-q-deliv="' + esc(x.id) + '" data-q-question="' + esc(q.id) + '">Record answer</button>'
+    + '<span class="msg" data-q-msg="' + key + '" role="status"></span></div>'
+    + warning + '</div>';
+}
+
 export function stepQuestionsHtml(x) {
   const r = x.requires || {};
-  const questions = Array.isArray(r.questions) ? r.questions.filter((q) => String(q).trim()) : [];
+  const questions = Array.isArray(r.questions)
+    ? r.questions.filter((q) => q && typeof q === 'object' && String(q.text || '').trim())
+    : [];
   const decisions = Array.isArray(r.decisions) ? r.decisions.filter((q) => String(q).trim()) : [];
   if (!questions.length && !decisions.length && r.human_input !== true) return '';
-  const list = (items, label) => (items.length
-    ? '<div class="step-needs"><b>' + label + '</b><ul>' + items.map((q) => '<li>' + esc(q) + '</li>').join('') + '</ul></div>' : '');
-  return list(questions, 'Open questions waiting on you')
-    + list(decisions, 'Decisions waiting on you')
-    + '<details class="step-answer"><summary>Record your answer</summary>'
-    + '<p class="msg">Written into the project record as a decision - every future agent brief carries it. Finishing the step is still yours: tick the box when it is actually done.</p>'
-    + '<textarea rows="3" maxlength="2000" data-ans-text="' + esc(x.id) + '" placeholder="Your answer, in your own words"></textarea>'
-    + '<div class="row"><button type="button" class="btn small dark" data-ans-btn="' + esc(x.id) + '" data-ans-name="' + esc(x.name) + '">Record answer</button><span class="msg" data-ans-msg="' + esc(x.id) + '" role="status"></span></div></details>';
+  // human_input without staged questions still needs the recorder: the step
+  // says a person is required, so the person gets somewhere to speak.
+  const effective = questions.length ? questions
+    : (r.human_input === true && !decisions.length ? [{ id: 'human-input', text: 'This step needs a person. What did you decide or do?' }] : []);
+  const questionList = effective.length
+    ? '<div class="step-needs"><b>Open questions waiting on you</b>' + effective.map((q) => questionHtml(x, q)).join('') + '</div>' : '';
+  const decisionList = decisions.length
+    ? '<div class="step-needs"><b>Decisions waiting on you</b>' + decisions.map((slug) => {
+      const key = esc(x.id) + '|decision:' + esc(slug);
+      return '<div class="step-question" data-q-wrap="' + key + '"><p class="q-text"><b>' + esc(slug) + '</b></p>'
+        + '<input type="text" maxlength="2000" class="q-note" data-q-note="' + key + '" placeholder="Your decision, in your own words">'
+        + '<div class="row"><button type="button" class="btn small dark" data-q-btn="' + key + '" data-q-kind="text" data-q-deliv="' + esc(x.id) + '" data-q-decision="' + esc(slug) + '">Record decision</button>'
+        + '<span class="msg" data-q-msg="' + key + '" role="status"></span></div></div>';
+    }).join('') + '</div>' : '';
+  return questionList + decisionList
+    + '<p class="msg step-answer-note">Answers are written into the project record as decisions - every future agent brief carries them. Finishing the step is still yours: tick the box when it is actually done.</p>';
 }
 
 export function stepsHtml(d) {
@@ -425,31 +489,65 @@ export function wireProject(pid, d, keep) {
     };
   }
   root.querySelectorAll('[data-file]').forEach((b) => { b.onclick = () => viewFile(pid, b.dataset.file, d.can_edit); });
-  root.querySelectorAll('[data-ans-btn]').forEach((btn) => {
-    btn.onclick = async () => {
-      const stepId = btn.dataset.ansBtn;
-      const text = root.querySelector('[data-ans-text="' + stepId + '"]');
-      const msg = root.querySelector('[data-ans-msg="' + stepId + '"]');
-      const answer = (text.value || '').trim();
-      if (!answer) { msg.textContent = 'Write the answer first.'; return; }
-      btn.disabled = true;
-      // Checkpoints must carry a next action - an answer changes nothing about
-      // what comes next, so carry the recorded one forward. Fallback names the
-      // consequence honestly when no next action was ever recorded.
-      const sum = await request('/api/project?view=summary&id=' + encodeURIComponent(pid));
-      const currentNext = sum?.data?.continuation?.next;
-      const r = await api('/api/admin/continuity', {
-        project_id: pid, kind: 'checkpoint',
-        fields: {
-          summary: 'Answered open questions for step "' + btn.dataset.ansName + '"',
-          decision: answer,
-          next: currentNext || 'act on the recorded answer for step "' + btn.dataset.ansName + '"',
-        },
+  // Staged answers: structured picks toggle radio-style within their question,
+  // then the Record button composes choice + optional elaboration into the
+  // decision that every future brief carries. The question is always named -
+  // an answer without its question is noise.
+  root.querySelectorAll('[data-q-pick]').forEach((pickBtn) => {
+    pickBtn.onclick = () => {
+      const key = pickBtn.dataset.qPick;
+      root.querySelectorAll('[data-q-pick="' + key + '"]').forEach((peer) => {
+        const on = peer === pickBtn ? peer.getAttribute('aria-pressed') !== 'true' : false;
+        peer.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
+    };
+  });
+  // Answers go to the governed endpoint: the server validates against the
+  // question as staged, records the decision, closes the question in both
+  // stores and - for an approved permission - re-signs the widened perimeter.
+  // On success the question leaves the page because it has left the record:
+  // closure is visible, not implied.
+  root.querySelectorAll('[data-q-btn]').forEach((btn) => {
+    btn.onclick = async () => {
+      const key = btn.dataset.qBtn;
+      const kind = btn.dataset.qKind;
+      const note = root.querySelector('[data-q-note="' + key + '"]');
+      const msg = root.querySelector('[data-q-msg="' + key + '"]');
+      const picked = root.querySelector('[data-q-pick="' + key + '"][aria-pressed="true"]');
+      const elaboration = (note.value || '').trim();
+      let answer;
+      if (kind === 'text') {
+        if (!elaboration) { msg.textContent = 'Write the answer first.'; return; }
+        answer = elaboration;
+      } else if (kind === 'yesno' || kind === 'permission') {
+        if (!picked) { msg.textContent = 'Pick an answer first - or add detail in the text field.'; return; }
+        answer = picked.dataset.qValue === 'Yes' || picked.dataset.qValue === 'Approve';
+      } else {
+        if (!picked) { msg.textContent = 'Pick an answer first - or add detail in the text field.'; return; }
+        answer = picked.dataset.qValue;
+      }
+      btn.disabled = true;
+      const decisionSlug = btn.dataset.qDecision;
+      const payload = {
+        project_id: pid,
+        deliverable_id: btn.dataset.qDeliv,
+        answer,
+      };
+      if (decisionSlug) payload.decision = decisionSlug;
+      else payload.question_id = btn.dataset.qQuestion;
+      if (elaboration && kind !== 'text') payload.elaboration = elaboration;
+      const r = await api('/api/admin/answer-question', payload);
       btn.disabled = false;
       if (!r.ok) { msg.textContent = r.error || 'The answer could not be recorded.'; return; }
-      text.value = '';
-      msg.textContent = 'Recorded as a decision - it travels in every future agent brief. Tick the step when it is actually done.';
+      const wrap = root.querySelector('[data-q-wrap="' + key + '"]');
+      if (wrap) {
+        wrap.classList.add('q-closed');
+        wrap.querySelectorAll('button, input, textarea').forEach((el) => { el.disabled = true; });
+      }
+      msg.textContent = (r.widened && r.widened.length
+        ? 'Recorded - and the perimeter is now wider: ' + r.widened.join(', ') + '. '
+        : 'Recorded as a decision - it travels in every future agent brief. ')
+        + 'The question is closed. Tick the step when it is actually done.';
     };
   });
   root.querySelectorAll('[data-step]').forEach((box) => {
