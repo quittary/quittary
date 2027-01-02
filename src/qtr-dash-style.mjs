@@ -228,6 +228,7 @@ legend{padding:0;font:400 19px var(--display)}
 .release-info #installupdate{background:var(--accent);color:var(--rail);padding:9px 12px;border-radius:8px;text-align:center;text-decoration:none;font-weight:700}
 @media(forced-colors:active){:focus-visible{outline:3px solid Highlight!important}.btn{border:1px solid ButtonText}}
 .signin .btn{width:100%;margin-top:22px}
+.signin-help{margin-top:18px;font-size:13px;color:var(--dim)}.signin-help summary{min-height:34px;font-size:13px;color:var(--gold-ink)}.signin-help p{margin:6px 0;line-height:1.5}
 .signin code{display:block;margin-top:10px;padding:12px;border-radius:10px;background:#f4f1e4;font:12px/1.6 var(--mono);overflow-wrap:anywhere}
 .feedback-invite{padding:16px clamp(16px,6vw,30px);border-top:1px dashed var(--edge);background:#f8f5e9;font-size:14px}
 .feedback-invite .link{margin-top:4px}
