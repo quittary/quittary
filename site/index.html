@@ -234,7 +234,7 @@
 <div class="intro" id="update">
 <h2>Update to Quittary 0.6.2</h2>
 <p>Already have projects? Save drafts and back up your original workspace (including state and metrics) and project folders. <b>Do not run init again.</b></p>
-<p><b>Running 0.4.0?</b> Sign in as the owner at 127.0.0.1. Choose <b>Check for updates</b>, then <b>Install update</b> and confirm 0.4.0. Wait for the installation confirmation. Save the new launcher path, stop the old dashboard with Ctrl+C and open the new launcher. It uses the same workspace and port. On Windows, look for the new Quittary 0.4.0 desktop shortcut. Keep the old one for rollback.</p>
+<p><b>Running 0.4.0 or later?</b> Sign in as the owner at 127.0.0.1. Choose <b>Check for updates</b>, then <b>Install update</b> and confirm the offered version. Wait for the installation confirmation. If the dashboard offers to restart into the new version, confirm it - the old server hands the port over and the tab reloads itself. On versions before 0.6.2, do it by hand once more: save the new launcher path, stop the old dashboard with Ctrl+C and open the new launcher. Either way it uses the same workspace and port. On Windows, look for the new Quittary desktop shortcut. Keep the old one for rollback.</p>
 <h3>Older versions or manual update</h3>
 <p>Stop the old dashboard first. With Node.js 22+ and npm, open a terminal in your <b>original workspace</b>. On Windows, open the folder in File Explorer, type <code>cmd</code> in the address bar and press Enter.</p>
 <h3>Windows (Command Prompt or PowerShell)</h3>
@@ -251,21 +251,29 @@
 <div class="intro">
 <h2 id="download-title">First-time setup</h2>
 <p>Start in a <b>new, empty folder</b>, outside any existing project.</p>
-<p>Install <a href="https://nodejs.org/en/download">Node.js 22 or newer with npm</a>. On Windows, open Command Prompt in the empty folder. If you use PowerShell, type <code>npx.cmd</code> instead of <code>npx</code> in these terminal commands. On macOS or Linux, open Terminal there.</p>
+<p>Install <a href="https://nodejs.org/en/download">Node.js 22 or newer with npm</a>. Open a terminal in the empty folder: on Windows, right-click the folder in File Explorer and choose <b>Open in Terminal</b> - PowerShell and Command Prompt both work with the Windows commands below. On macOS or Linux, open Terminal there.</p>
 <p class="fine">There is no signed Windows installer yet. If you already have a workspace, skip setup and open the dashboard from your original folder.</p>
 <details><summary>Optional script for macOS or Linux</summary><p><a href="/quittary-setup.sh" download>Download quittary-setup.sh</a>, read it, then run <code>sh quittary-setup.sh</code>.</p></details>
 </div>
 <ol class="steps">
 <li>
 <h3>Set up, once</h3>
-<div class="command"><code id="cmd-init">npx quittary@0.6.2 init</code><button type="button" data-copy="cmd-init" aria-label="Copy the setup command">Copy</button></div>
+<h4>Windows (Command Prompt or PowerShell)</h4>
+<div class="command"><code id="cmd-init">npx.cmd quittary@0.6.2 init</code><button type="button" data-copy="cmd-init" aria-label="Copy the Windows setup command">Copy</button></div>
 <p class="copy-status" id="cmd-init-status" role="status"></p>
+<h4>macOS or Linux</h4>
+<div class="command"><code id="cmd-init-nix">npx quittary@0.6.2 init</code><button type="button" data-copy="cmd-init-nix" aria-label="Copy the setup command">Copy</button></div>
+<p class="copy-status" id="cmd-init-nix-status" role="status"></p>
 <p>npm asks to fetch the package the first time. Choose a lower-case ID such as <code>alex</code> and a password of 8 or more characters. Two-factor sign-in is optional.</p>
 </li>
 <li>
 <h3>Open the dashboard</h3>
-<div class="command"><code id="cmd-serve">npx quittary@0.6.2 serve --open</code><button type="button" data-copy="cmd-serve" aria-label="Copy the dashboard command">Copy</button></div>
+<h4>Windows (Command Prompt or PowerShell)</h4>
+<div class="command"><code id="cmd-serve">npx.cmd quittary@0.6.2 serve --open</code><button type="button" data-copy="cmd-serve" aria-label="Copy the Windows dashboard command">Copy</button></div>
 <p class="copy-status" id="cmd-serve-status" role="status"></p>
+<h4>macOS or Linux</h4>
+<div class="command"><code id="cmd-serve-nix">npx quittary@0.6.2 serve --open</code><button type="button" data-copy="cmd-serve-nix" aria-label="Copy the dashboard command">Copy</button></div>
+<p class="copy-status" id="cmd-serve-nix-status" role="status"></p>
 <p>Run it from the same folder. Press Ctrl+C to stop. To come back later, run only this command.</p>
 </li>
 </ol>

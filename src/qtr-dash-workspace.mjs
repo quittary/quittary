@@ -377,10 +377,19 @@ export function progressSummary(p, queues) {
   const progress = projectProgress(steps);
   const counts = new Map();
   for (const reason of reasons) counts.set(reason, (counts.get(reason) || 0) + 1);
-  const holds = [...counts].map(([reason, n]) => '<li>' + esc(n > 1 ? reason + ' (' + n + ')' : reason) + '</li>').join('');
+  const holdItem = (reason, n) => {
+    const text = esc(n > 1 ? reason + ' (' + n + ')' : reason);
+    // Human-input reasons resolve in the steps card on this same page - link
+    // straight to it instead of leaving the owner to hunt.
+    return '<li>' + (reason.startsWith('Human input:') ? '<a href="#project-steps">' + text + '</a>' : text) + '</li>';
+  };
+  const holds = [...counts].map(([reason, n]) => holdItem(reason, n)).join('');
+  const humanWaiting = reasons.some((r) => r.startsWith('Human input:'));
   return '<section class="project-summary' + (reasons.length ? ' attention' : '') + '" aria-label="Project progress">'
     + '<div class="summary-count">' + progress.ring + '<div><span class="eyebrow">Project steps</span><div>' + progress.label + '</div></div></div>'
-    + (holds ? '<div class="summary-holds"><b>Needs your input</b><ul>' + holds + '</ul></div>' : '')
+    + (holds ? '<div class="summary-holds"><b>Needs your input</b><ul>' + holds + '</ul>'
+      + (humanWaiting ? '<p class="msg">Each step that needs you shows its questions in <a href="#project-steps">Project steps</a> below, with a place to record your answer. Answers are written into the project record as decisions and carried in every future agent brief.</p>' : '')
+      + '</div>' : '')
     + '</section>';
 }
 
@@ -818,7 +827,7 @@ export async function browseNav(picker, path) {
   list.querySelectorAll('.pick-dir').forEach((b) => { b.onclick = () => browseNav(picker, b.dataset.dir); });
 }
 
-export function toggleBrowse(inputId) {
+export function toggleBrowse(inputId, append) {
   const picker = $('pick-' + inputId);
   if (!picker) return;
   if (!picker.hidden) { picker.hidden = true; return; }
@@ -829,7 +838,16 @@ export function toggleBrowse(inputId) {
     picker.querySelector('.pick-cancel').onclick = () => { picker.hidden = true; $(inputId).focus(); };
     picker.querySelector('.pick-select').onclick = () => {
       const input = $(inputId);
-      input.value = picker.dataset.current || '';
+      const chosen = picker.dataset.current || '';
+      // Append mode serves comma-separated multi-folder fields: the picked
+      // folder joins the list instead of replacing what is already typed.
+      if (append) {
+        const parts = input.value.split(',').map((x) => x.trim()).filter(Boolean);
+        if (chosen && !parts.some((x) => x.toLowerCase() === chosen.toLowerCase())) parts.push(chosen);
+        input.value = parts.join(', ');
+      } else {
+        input.value = chosen;
+      }
       input.dispatchEvent(new Event('input'));
       picker.hidden = true;
       input.focus();

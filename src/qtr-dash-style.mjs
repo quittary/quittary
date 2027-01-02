@@ -172,10 +172,17 @@ kbd{font:11px var(--mono);padding:1px 6px;border:1px solid #69736a;border-radius
 .sheet pre,#pvtext{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;padding:14px;margin:0 0 12px;border:1px solid var(--edge);border-radius:10px;background:#f8f7f0;font:12px/1.55 var(--mono)}
 textarea#pvtext{width:100%;min-height:300px}
 .save{display:inline-flex;align-items:center;min-height:40px;margin:10px 10px 0 0;padding:8px 18px;border:1px solid var(--fg);border-radius:10px;color:var(--fg);font-weight:600;font-size:14px;text-decoration:none;background:var(--paper)}
-.step{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--edge)}
+.step{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--edge)}
 .step:last-child{border-bottom:0}
 .step label{margin:0;flex:1;min-width:0;color:var(--fg);font-size:15px;font-weight:400;overflow-wrap:anywhere;cursor:pointer}
 .step small{display:block;color:var(--dim)}
+.step-needs,.step-answer{flex-basis:100%;margin-left:26px;font-size:13px;color:var(--dim)}
+.step-needs ul{margin:4px 0 6px;padding-left:18px;color:var(--fg)}
+.step-needs li{margin:2px 0;overflow-wrap:anywhere}
+.step-answer{margin-bottom:6px}
+.step-answer summary{cursor:pointer;min-height:32px;display:inline-flex;align-items:center}
+.step-answer textarea{width:100%;margin-top:6px}
+.step-answer .row{margin-top:6px}
 .filebtn{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:6px 4px;border:0;border-bottom:1px solid var(--edge);background:none;text-align:left;cursor:pointer}
 .filebtn:hover{background:#faf8ef}
 .filebtn span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}

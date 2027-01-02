@@ -108,6 +108,26 @@ export function newStepId(name, used) {
   return id;
 }
 
+// Open questions and waiting decisions render where the step lives - a step
+// that needs a person says exactly what it needs, and the answer field is
+// right there. Recording writes a decision checkpoint, so the answer travels
+// in every future agent brief. Marking the step done stays a separate act:
+// the machine never closes on your behalf.
+export function stepQuestionsHtml(x) {
+  const r = x.requires || {};
+  const questions = Array.isArray(r.questions) ? r.questions.filter((q) => String(q).trim()) : [];
+  const decisions = Array.isArray(r.decisions) ? r.decisions.filter((q) => String(q).trim()) : [];
+  if (!questions.length && !decisions.length && r.human_input !== true) return '';
+  const list = (items, label) => (items.length
+    ? '<div class="step-needs"><b>' + label + '</b><ul>' + items.map((q) => '<li>' + esc(q) + '</li>').join('') + '</ul></div>' : '');
+  return list(questions, 'Open questions waiting on you')
+    + list(decisions, 'Decisions waiting on you')
+    + '<details class="step-answer"><summary>Record your answer</summary>'
+    + '<p class="msg">Written into the project record as a decision - every future agent brief carries it. Finishing the step is still yours: tick the box when it is actually done.</p>'
+    + '<textarea rows="3" maxlength="2000" data-ans-text="' + esc(x.id) + '" placeholder="Your answer, in your own words"></textarea>'
+    + '<div class="row"><button type="button" class="btn small dark" data-ans-btn="' + esc(x.id) + '" data-ans-name="' + esc(x.name) + '">Record answer</button><span class="msg" data-ans-msg="' + esc(x.id) + '" role="status"></span></div></details>';
+}
+
 export function stepsHtml(d) {
   const p = d.project;
   const steps = p.deliverables || [];
@@ -118,7 +138,8 @@ export function stepsHtml(d) {
     + (steps.map((x) => '<div class="step"><input type="checkbox" data-step="' + esc(x.id) + '" id="step-' + esc(x.id) + '"' + (x.done ? ' checked' : '') + '>'
       + '<label for="step-' + esc(x.id) + '">' + esc(x.name)
       + (x.done && x.done_by ? '<small>Done by ' + esc(x.done_by) + ' · ' + esc(String(x.done_at).slice(0, 10)) + '</small>' : '')
-      + (needsText(x.requires) ? '<small>Needs ' + esc(needsText(x.requires)) + '</small>' : '') + '</label></div>').join('')
+      + (needsText(x.requires) ? '<small>Needs ' + esc(needsText(x.requires)) + '</small>' : '') + '</label>'
+      + stepQuestionsHtml(x) + '</div>').join('')
       || '<p class="msg">No steps defined yet.</p>')
     + (needsText(p.needs) ? '<p class="msg" style="margin-top:12px"><b>Needs</b> ' + esc(needsText(p.needs)) + '</p>' : '')
     + (d.can_brief ? '<div id="briefslot"></div>' : '') + '</div>';
@@ -404,6 +425,33 @@ export function wireProject(pid, d, keep) {
     };
   }
   root.querySelectorAll('[data-file]').forEach((b) => { b.onclick = () => viewFile(pid, b.dataset.file, d.can_edit); });
+  root.querySelectorAll('[data-ans-btn]').forEach((btn) => {
+    btn.onclick = async () => {
+      const stepId = btn.dataset.ansBtn;
+      const text = root.querySelector('[data-ans-text="' + stepId + '"]');
+      const msg = root.querySelector('[data-ans-msg="' + stepId + '"]');
+      const answer = (text.value || '').trim();
+      if (!answer) { msg.textContent = 'Write the answer first.'; return; }
+      btn.disabled = true;
+      // Checkpoints must carry a next action - an answer changes nothing about
+      // what comes next, so carry the recorded one forward. Fallback names the
+      // consequence honestly when no next action was ever recorded.
+      const sum = await request('/api/project?view=summary&id=' + encodeURIComponent(pid));
+      const currentNext = sum?.data?.continuation?.next;
+      const r = await api('/api/admin/continuity', {
+        project_id: pid, kind: 'checkpoint',
+        fields: {
+          summary: 'Answered open questions for step "' + btn.dataset.ansName + '"',
+          decision: answer,
+          next: currentNext || 'act on the recorded answer for step "' + btn.dataset.ansName + '"',
+        },
+      });
+      btn.disabled = false;
+      if (!r.ok) { msg.textContent = r.error || 'The answer could not be recorded.'; return; }
+      text.value = '';
+      msg.textContent = 'Recorded as a decision - it travels in every future agent brief. Tick the step when it is actually done.';
+    };
+  });
   root.querySelectorAll('[data-step]').forEach((box) => {
     box.onchange = async () => {
       box.removeAttribute('data-dirty');
@@ -494,5 +542,5 @@ export async function viewFile(pid, path, canEdit, discard) {
 }
 
 export const PROJECT_CLIENT = [
-  needsText, stopFileCheck, fileProgress, checkFiles, verifyNotice, actionLabel, stepEditor, newStepId, briefPayload, wireStepRows, stepsHtml, teamPanel, briefForm, recordsHtml, projectHtml, openErrorText, projectErrorHtml, openProject, wireProject, viewFile,
+  needsText, stepQuestionsHtml, stopFileCheck, fileProgress, checkFiles, verifyNotice, actionLabel, stepEditor, newStepId, briefPayload, wireStepRows, stepsHtml, teamPanel, briefForm, recordsHtml, projectHtml, openErrorText, projectErrorHtml, openProject, wireProject, viewFile,
 ].map(String).join('\n');

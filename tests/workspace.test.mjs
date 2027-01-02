@@ -72,7 +72,12 @@ test('the open project lists every card reason beside its progress', () => {
   runInContext(`const esc = (s) => String(s).replace(/</g, '&lt;');\n${WORKSPACE_CLIENT.slice(WORKSPACE_CLIENT.indexOf('function humanize('))}`, context);
   const waiting = project('a', { resume: { attention: ['Review needed: <x>', 'Human input: y'] }, deliverables: [{ done: true }] });
   const html = context.progressSummary(waiting);
-  assert.match(html, /project-summary attention[^]*>100%<[^]*1 of 1 step done[^]*<li>Review needed: &lt;x><\/li><li>Human input: y<\/li>/);
+  assert.match(html, /project-summary attention[^]*>100%<[^]*1 of 1 step done[^]*<li>Review needed: &lt;x><\/li><li><a href="#project-steps">Human input: y<\/a><\/li>/);
+  // Human input waiting anywhere deep-links the steps card and says exactly
+  // where the answer goes - the panel never dead-ends the owner.
+  assert.match(html, /shows its questions in <a href="#project-steps">Project steps<\/a>/);
+  const noHuman = context.progressSummary(project('a', { resume: { attention: ['Review needed: x'] }, deliverables: [{ done: true }] }));
+  assert.doesNotMatch(noHuman, /#project-steps|shows its questions/);
   const cleared = context.progressSummary(project('a', { deliverables: [{ done: true }] }));
   assert.match(cleared, /class="project-summary" aria-label="Project progress"[^]*1 of 1 step done/);
   assert.doesNotMatch(cleared, /Needs your input|<li>/);
@@ -122,4 +127,31 @@ ${WORKSPACE_CLIENT.slice(WORKSPACE_CLIENT.indexOf('function paint('))}`, context
   context.onKey({ key: 'Enter' });
   context.onClick({ target: { closest: () => ({ dataset: { open: 'waiting' }, hasAttribute: () => false }) } });
   assert.deepEqual(opened, ['waiting', 'plain', 'waiting']);
+});
+
+test('steps surface their open questions and the answer recorder, escaped', async () => {
+  const { stepQuestionsHtml } = await import('../src/qtr-dash-project.mjs');
+  globalThis.esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+  // A step with nothing waiting renders no answer furniture at all.
+  assert.equal(stepQuestionsHtml({ id: 'plain', name: 'Plain', requires: {} }), '');
+  assert.equal(stepQuestionsHtml({ id: 'plain', name: 'Plain' }), '');
+  // Questions and decisions render visibly, html-escaped.
+  const html = stepQuestionsHtml({
+    id: 'web-upload', name: 'Upload <b>clips',
+    requires: { human_input: true, questions: ['Which <channel>?'], decisions: ['public or unlisted'] },
+  });
+  assert.match(html, /Open questions waiting on you/);
+  assert.match(html, /Decisions waiting on you/);
+  assert.match(html, /Which &#60;channel&#62;\?/);
+  assert.doesNotMatch(html, /<channel>|<b>clips/);
+  // The recorder is wired to the step: id, name and the honest separation
+  // between answering and done.
+  assert.match(html, /data-ans-btn="web-upload"/);
+  assert.match(html, /data-ans-text="web-upload"/);
+  assert.match(html, /carried in every future agent brief|travels in every future agent brief|Written into the project record as a decision/);
+  // human_input alone - no explicit questions - still offers the recorder.
+  const flagOnly = stepQuestionsHtml({ id: 's', name: 'S', requires: { human_input: true } });
+  assert.match(flagOnly, /data-ans-btn="s"/);
+  assert.doesNotMatch(flagOnly, /Open questions/);
+  delete globalThis.esc;
 });
