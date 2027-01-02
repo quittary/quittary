@@ -162,8 +162,18 @@ for (const action of ['init', 'serve --open']) {
 }
 assert.ok(!home.includes('quittary-setup.bat'), 'Do not promote the unsigned Windows batch download');
 assert.ok(home.includes('href="/quittary-setup.sh"'), 'Missing optional shell installer');
+// Launchpad doctrine, superseding the pinned-installer doctrine: installers
+// are the external recovery vector and must be versionless - resolve the
+// latest release dynamically, never carry a numeric pin that would strand a
+// future user, install into the canonical layout and repair the resolver.
+// The registry is already the root of trust for every npx install; pinning a
+// version here only manufactured stale installers.
 for (const route of installerPaths) {
-  assert.ok(read(assets, route.slice(1)).includes(`quittary@${release.version}`), `${route} does not pin this version`);
+  const body = read(assets, route.slice(1));
+  assert.ok(body.includes('registry.npmjs.org/quittary/latest'), `${route} must resolve the latest release dynamically - the recovery vector carries no version pin`);
+  assert.doesNotMatch(body, /quittary@0\.\d/, `${route} carries a hardcoded version pin - the stranding species`);
+  assert.ok(body.includes('installations'), `${route} must install into the canonical launchpad layout`);
+  assert.ok(body.includes('quittary-launch'), `${route} must repair the launchpad resolver`);
 }
 if (artifact === '--public') await verifyPublic();
 else verifyPackage(resolve(artifact));
