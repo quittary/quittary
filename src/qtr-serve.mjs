@@ -18,6 +18,7 @@ import { replay } from './qtr-events.mjs';
 import {
   loadTree, saveTree, addUser, dashboardLogin, verifySession, canAccessProject,
   registerTreeProject, assignProject, checkout, checkin, lockUser, ownerRecovery, withAccountLock,
+  registerSelfUser, decidePendingUser, treeAudit,
   isTop, isAdminFor, canDo, roster,
   setProjectBrief, markDeliverable, grantMaster, MASTER_WARNING, setLifecycle,
 } from './qtr-tree.mjs';
@@ -25,7 +26,7 @@ import { pinSignerKey, exportBundle, scanForSecrets, importBundleText } from './
 import { lockTraveler } from './qtr-travel-lock.mjs';
 import { readDraft, consumeDraft } from './qtr-hook.mjs';
 import { createExample } from './qtr-example.mjs';
-import { prepareIntake, intakeMessage, askLocal, reviewIntake } from './qtr-intake.mjs';
+import { prepareIntake, prepareInception, intakeMessage, askLocal, reviewIntake } from './qtr-intake.mjs';
 import { INTAKE_CLIENT } from './qtr-dash-intake.mjs';
 import { INCEPT_CLIENT } from './qtr-dash-incept.mjs';
 import { lockerOf, declareLockerTool, decideLockerTool, individualOwner } from './qtr-locker-gov.mjs';
@@ -63,6 +64,8 @@ import { existsSync as fsExists } from 'node:fs';
 const HTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/favicon.ico">
 <title>Quittary</title>
 <style>${DASH_STYLE}</style></head>
 <body>
@@ -580,18 +583,19 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
     // Write endpoints require a session token (x-qtr-session header).
     // Admin-only endpoints additionally require clearance 'admin'.
     if (url.pathname.startsWith('/api/admin/') || url.pathname === '/api/auth'
+        || url.pathname === '/api/register'
         || url.pathname === '/api/checkout' || url.pathname === '/api/checkin'
         || url.pathname === '/api/deliverable' || url.pathname === '/api/file-write') {
       res.setHeader('content-type', 'application/json');
       let completedEvent;
       const handle = async () => {
-        if (url.pathname === '/api/admin/security') {
+        if (url.pathname === '/api/admin/security' || url.pathname === '/api/register') {
           res.setHeader('cache-control', 'no-store');
           if (req.method !== 'POST' || host !== '127.0.0.1' || !validAuthority(req.headers, server.address().port)
               || !validOrigin(req.headers, server.address().port) || req.headers['content-type'] !== 'application/json')
             return { error: 'Open the local Quittary dashboard.' };
         }
-        const body = await readBody(req, url.pathname === '/api/admin/intake' ? 128 * 1024 : url.pathname === '/api/admin/security' ? 4096 : Infinity);
+        const body = await readBody(req, ['/api/admin/intake', '/api/admin/incept-assist'].includes(url.pathname) ? 128 * 1024 : ['/api/admin/security', '/api/register'].includes(url.pathname) ? 4096 : Infinity);
         const tree = loadTree(root);
         const session = () => verifySession(tree, req.headers['x-qtr-session']);
         const account = (operation) => withAccountLock(root, req.headers['x-qtr-session'], operation);
@@ -610,7 +614,24 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
                 return { error: 'Workspace busy. Try signing in again in a moment.' };
               const n = (rec ? rec.count : 0) + 1;
               authFails.set(key, { count: n, lockedUntil: n >= AUTH_MAX_FAILS ? Date.now() + AUTH_LOCK_MS : 0 });
-              throw e;
+              return { error: String(e.message).replace(/^qtr-tree: /, '') };
+            }
+          }
+          case '/api/register': {
+            // Self-service account requests. Unauthenticated by necessity -
+            // but what is created is inert until the owner approves it, forced
+            // to human/viewer/pending with a cap on how many can pile up.
+            const allowed = ['user_id', 'password'];
+            if (!body || Object.keys(body).some((k) => !allowed.includes(k))) return { error: 'unexpected field in request' };
+            try {
+              const u = registerSelfUser(tree, body);
+              saveTree(tree, root);
+              treeAudit(root, { actor: u.user_id, action: 'self-register' });
+              return { registered: u.user_id, status: 'pending' };
+            } catch (e) {
+              if (e.code === 'EEXIST' || e.message.startsWith('qtr-tree: locked:'))
+                return { error: 'Workspace busy. Try again in a moment.' };
+              return { error: String(e.message).replace(/^qtr-tree: /, '') };
             }
           }
           case '/api/admin/security':
@@ -631,6 +652,20 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
             const u = addUser(tree, body);
             saveTree(tree, root);
             return { added: u.user_id };
+          }
+          case '/api/admin/decide-user': {
+            // The owner-side half of self-registration: approve activates the
+            // account, decline removes it entirely. Same gate as adding users.
+            const { user } = session();
+            const g = adminGate(user, 'invite-users'); if (g) return { error: g };
+            if (typeof body.user_id !== 'string' || typeof body.approve !== 'boolean'
+                || Object.keys(body).some((k) => !['user_id', 'approve'].includes(k)))
+              return { error: 'user_id and a boolean approve are required' };
+            let decided;
+            try { decided = decidePendingUser(tree, body); } catch (e) { return { error: String(e.message).replace(/^qtr-tree: /, '') }; }
+            saveTree(tree, root);
+            treeAudit(root, { actor: user.user_id, action: decided.approved ? 'user-approved' : 'user-declined', target: body.user_id });
+            return decided;
           }
           case '/api/admin/grant-master': {
             // The acknowledge gate is server-side, not a UI checkbox.
@@ -1000,6 +1035,43 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
             if (!isTop(verifySession(loadTree(root), req.headers['x-qtr-session']).user))
               return { error: 'owner or master access required' };
             if (snapshot().fingerprint !== packet.fingerprint) return changed;
+            return { draft };
+          }
+          case '/api/admin/incept-assist': {
+            // The inception agent bridge: builds the copy-paste instruction for
+            // the owner's own agent, and validates what comes back. Read-only -
+            // nothing is written, signed or approved here either. With a folder
+            // seed the evidence is the folder's bounded documents (same rules
+            // as intake); without one the owner's own words are the evidence.
+            res.setHeader('Cache-Control', 'no-store');
+            if (req.method !== 'POST') return { error: 'POST required' };
+            const { user } = session();
+            if (!isTop(user)) return { error: 'owner or master access required' };
+            const g = adminGate(user, 'create-project'); if (g) return { error: g };
+            const allowed = ['action', 'idea', 'pasted', 'path', 'fingerprint', 'reply'];
+            if (!body || Object.keys(body).some((k) => !allowed.includes(k))) return { error: 'unexpected field in request' };
+            if (!['instruct', 'parse'].includes(body.action)) return { error: 'action must be instruct or parse' };
+            const excludeRoots = Object.values(tree.projects).map((x) => x.canonical_root);
+            const build = () => {
+              if (typeof body.path === 'string' && body.path.trim()) {
+                const local = (p) => typeof p === 'string' && isAbsolute(p) && !/^[\\/]{2}/.test(p);
+                if (!local(body.path)) throw new Error('enter the full path of a folder on this computer');
+                if (!existsSync(body.path)) throw new Error('that folder does not exist on this computer');
+                const dir = realpathSync(body.path);
+                if (!local(dir)) throw new Error('enter the full path of a folder on this computer');
+                const extra = [body.idea, body.pasted].filter((x) => typeof x === 'string' && x.trim()).join('\n\n');
+                return prepareIntake(dir, { extra, excludeRoots });
+              }
+              return prepareInception({ idea: body.idea || '', pasted: body.pasted || '' });
+            };
+            let packet;
+            try { packet = build(); } catch (e) { return { error: e.message }; }
+            if (body.action === 'instruct') {
+              return { message: intakeMessage(packet), fingerprint: packet.fingerprint, local_model: packet.local_model };
+            }
+            if (body.fingerprint !== packet.fingerprint) return { error: 'the seed changed - copy the instruction again' };
+            let draft;
+            try { draft = reviewIntake(packet, body.reply); } catch (e) { return { error: e.message }; }
             return { draft };
           }
           case '/api/admin/browse': {
@@ -1391,6 +1463,14 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
     if (url.pathname === '/') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       res.end(localRecovery ? HTML.replace('id="forgot" hidden', 'id="forgot"') : HTML);
+    } else if (url.pathname === '/favicon.svg' || url.pathname === '/favicon.ico') {
+      // The brand mark, shipped inside the package - the tab is part of the product.
+      const svg = url.pathname === '/favicon.svg';
+      res.writeHead(200, {
+        'content-type': svg ? 'image/svg+xml' : 'image/x-icon',
+        'cache-control': 'public, max-age=86400',
+      });
+      res.end(readFileSync(new URL(svg ? './assets/favicon.svg' : './assets/quittary.ico', import.meta.url)));
     } else if (url.pathname === '/api/download' && req.method === 'GET') {
       // Export downloads: session-gated, confined to state/exports.
       const t2 = loadTree(root);

@@ -34,6 +34,15 @@ export function inceptView() {
 <section class="ipane" id="ipane-2" hidden>
 <div class="card"><h2>The structure of the work</h2>
 <p class="lead">Every field here answers one question: <em>what machine behavior changes because you filled it?</em> If a field does not gate execution, feed verification or shape supervision, it is not in this form.</p>
+<div class="card flat assistcard"><h3>Let an agent you already use draft this <span class="msg">- optional; you stay the editor</span></h3>
+<p class="fieldhelp">You do not have to write this structure by hand. The instruction below carries your seed - and any folder evidence you read - to whatever agent you already use: a chatbot in your browser, a coding agent, a local model. Its answer lands in these same editable fields. The agent proposes; you shape; you sign.</p>
+<div class="row"><button type="button" class="btn small dark" id="i-assist-copy">1. Copy the instruction for your agent</button><span class="msg" id="i-assist-copy-msg" role="status"></span></div>
+<details class="assistdetail" id="i-assist-detail" hidden><summary>See the instruction itself</summary><textarea id="i-assist-message" rows="8" readonly tabindex="0" aria-label="The instruction and evidence for your agent"></textarea></details>
+<label for="i-assist-reply">2. Paste the agent's answer here <span class="msg">- it is one JSON object; or open the file you saved it in</span></label>
+<textarea id="i-assist-reply" rows="6" maxlength="70000" placeholder="Paste the reply here - it never leaves this computer until you approve the project"></textarea>
+<div class="row"><button type="button" class="btn small" id="i-assist-filebtn">Open a saved file…</button><input type="file" id="i-assist-file" accept=".json,.txt,application/json" hidden><button type="button" class="btn gold" id="i-assist-load">3. Read the draft into the fields below</button><span id="i-assist-msg" class="msg" role="status"></span></div>
+<p class="msg">The answer is bound to the exact seed it was written from - edit the seed afterwards and you copy the instruction again. A malformed or secret-shaped answer is refused, honestly, with the reason.</p>
+</div>
 <label for="i-objective">Objective - what done looks like for the whole project</label>
 <p class="fieldhelp">Carried into every agent brief; completed work is compared against it to detect drift. Write the observable outcome, not the aspiration.</p>
 <textarea id="i-objective" rows="2" maxlength="500" placeholder="Example: new clips in my recordings folder are prepared and queued for upload without me touching them"></textarea>
@@ -492,12 +501,110 @@ export async function inceptApprove() {
   openProject(r.project_id);
 }
 
+// ------------------------------------------------------ the agent bridge ---
+
+export async function inceptAssistCopy() {
+  const msg = document.getElementById('i-assist-copy-msg');
+  msg.textContent = 'Building…';
+  const seed = inceptSeedCollect();
+  if (!seed.idea && !seed.pasted && !seed.folder) {
+    msg.textContent = 'Go back and give a seed first - the instruction is written from it.';
+    return;
+  }
+  const r = await api('/api/admin/incept-assist', {
+    action: 'instruct', idea: seed.idea, pasted: seed.pasted, path: seed.folder || undefined,
+  });
+  if (r.error) { msg.textContent = r.error; return; }
+  const st = inceptState();
+  st.assist = { fingerprint: r.fingerprint, message: r.message };
+  const detail = document.getElementById('i-assist-detail');
+  detail.hidden = false;
+  document.getElementById('i-assist-message').value = r.message;
+  try {
+    await navigator.clipboard.writeText(r.message);
+    msg.textContent = 'Copied. Paste it into your agent - the whole instruction travels as one block.';
+  } catch {
+    msg.textContent = 'Clipboard was blocked - open "See the instruction itself", select all and copy by hand.';
+  }
+}
+
+export function inceptAssistFileOpen() {
+  document.getElementById('i-assist-file').click();
+}
+
+export async function inceptAssistFileRead(file) {
+  const msg = document.getElementById('i-assist-msg');
+  if (!file) return;
+  if (file.size > 100 * 1024) { msg.textContent = 'That file is larger than a reply can be - replies are at most 64 KiB.'; return; }
+  const text = await file.text();
+  document.getElementById('i-assist-reply').value = text;
+  msg.textContent = 'File read - nothing has been sent anywhere yet.';
+}
+
+export async function inceptAssistLoad() {
+  const msg = document.getElementById('i-assist-msg');
+  const btn = document.getElementById('i-assist-load');
+  const reply = document.getElementById('i-assist-reply').value.trim();
+  if (!reply) { msg.textContent = 'Paste the reply or open a file first.'; return; }
+  const st = inceptState();
+  if (!st.assist || !st.assist.fingerprint) {
+    msg.textContent = 'Copy the instruction first - the answer is checked against the exact seed it was written from.';
+    return;
+  }
+  // Two-click protection: a loaded draft replaces the objective, constraints
+  // and every step. Never silently destroy typing.
+  const hasContent = st.objective.trim() || st.constraints.some((x) => x.trim())
+    || st.steps.some((s) => s.name.trim() || s.acceptance.trim());
+  if (hasContent && btn.dataset.armed !== '1') {
+    btn.dataset.armed = '1';
+    btn.textContent = 'Replace what is below with the draft?';
+    msg.textContent = 'Click the button again within 8 seconds to confirm - or keep editing and nothing is lost.';
+    setTimeout(() => { btn.dataset.armed = ''; btn.textContent = '3. Read the draft into the fields below'; }, 8000);
+    return;
+  }
+  btn.dataset.armed = '';
+  btn.textContent = '3. Read the draft into the fields below';
+  const seed = inceptSeedCollect();
+  msg.textContent = 'Reading…';
+  const r = await api('/api/admin/incept-assist', {
+    action: 'parse', idea: seed.idea, pasted: seed.pasted, path: seed.folder || undefined,
+    fingerprint: st.assist.fingerprint, reply,
+  });
+  if (r.error) { msg.textContent = r.error; return; }
+  const d = r.draft;
+  st.objective = d.objective;
+  st.constraints = d.constraints.slice();
+  st.questions = d.questions.slice();
+  st.steps = d.deliverables.map((x) => ({
+    id: x.id,
+    name: x.name,
+    acceptance: x.acceptance,
+    who: x.who,
+    where: x.where,
+    tools: x.requires.tools.slice(),
+    services: (x.requires.services || []).slice(),
+    decisions: x.requires.decisions.slice(),
+    questions: (x.requires.questions || []).slice(),
+    deps: x.requires.depends_on.map((dep) => ({ id: dep.id, strength: dep.strength })),
+    human_input: x.requires.human_input === true,
+    complexity: x.requires.complexity || '',
+    skills: (x.requires.skills || []).slice(),
+  }));
+  msg.textContent = 'The draft is in the fields below - ' + st.steps.length + ' steps. Edit anything; nothing is approved until you sign.';
+  inceptRenderStructure();
+  document.getElementById('i-objective').scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
 export function wireIncept() {
   document.querySelectorAll('[data-ipane]').forEach((b) => { b.onclick = () => inceptGo(Number(b.dataset.ipane)); });
   document.getElementById('i-browse').onclick = () => toggleBrowse('i-path');
   document.getElementById('i-scan').onclick = inceptScanFolder;
   document.getElementById('i-seed-next').onclick = inceptSeedNext;
   document.getElementById('i-quicklink').onclick = () => go('add');
+  document.getElementById('i-assist-copy').onclick = inceptAssistCopy;
+  document.getElementById('i-assist-filebtn').onclick = inceptAssistFileOpen;
+  document.getElementById('i-assist-file').addEventListener('change', (e) => inceptAssistFileRead(e.target.files[0]));
+  document.getElementById('i-assist-load').onclick = inceptAssistLoad;
   document.getElementById('i-add-step').onclick = inceptAddStep;
   document.getElementById('i-structure-next').onclick = inceptStructureNext;
   document.getElementById('i-map-back').onclick = () => { inceptRenderStructure(); inceptGo(2); };
@@ -510,5 +617,5 @@ export function wireIncept() {
   document.getElementById('i-add-constraint').onclick = () => { inceptState().constraints.push(''); inceptRenderStructure(); const inps = document.querySelectorAll('[data-con]'); if (inps.length) inps[inps.length - 1].focus(); };
 }
 
-export const INCEPT_CLIENT = [inceptState, inceptGo, inceptSeedCollect, inceptScanFolder, inceptSeedNext, inceptRenderStructure, inceptSlug, inceptListParse, inceptAddStep, inceptStructureNext, inceptRenderMap, inceptRenderPerimeter, inceptPermNetworkNote, inceptPermCollect, inceptRenderApproval, inceptPayload, inceptApprove, wireIncept]
+export const INCEPT_CLIENT = [inceptState, inceptGo, inceptSeedCollect, inceptScanFolder, inceptSeedNext, inceptRenderStructure, inceptSlug, inceptListParse, inceptAddStep, inceptStructureNext, inceptRenderMap, inceptRenderPerimeter, inceptPermNetworkNote, inceptPermCollect, inceptRenderApproval, inceptPayload, inceptApprove, inceptAssistCopy, inceptAssistFileOpen, inceptAssistFileRead, inceptAssistLoad, wireIncept]
   .map(String).join('\n');

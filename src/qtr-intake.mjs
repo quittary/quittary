@@ -94,6 +94,28 @@ function packageSummary(text) {
   }
 }
 
+// Inception seed without a folder: the owner's own words are the evidence.
+// Same packet shape, same scanning rules, same fingerprint discipline - so a
+// reply validates through the one reviewIntake path either way.
+export function prepareInception({ idea = '', pasted = '' } = {}) {
+  if (typeof idea !== 'string' || idea.length > 2000) fail('the idea is limited to 2000 characters');
+  if (typeof pasted !== 'string' || pasted.length > MAX_EXTRA_CHARS) fail(`the pasted text is limited to ${MAX_EXTRA_CHARS} characters`);
+  if (scanForSecrets(idea).length) fail('the idea looks like it contains a secret - remove it first');
+  if (scanForSecrets(pasted).length) fail('the pasted text looks like it contains a secret - remove it first');
+  const sources = [];
+  if (idea.trim()) sources.push({ name: 'Owner idea', text: idea.trim(), truncated: false });
+  if (pasted.trim()) sources.push({ name: 'Pasted notes', text: pasted.trim(), truncated: false });
+  if (!sources.length) fail('describe the idea or paste notes first');
+  return {
+    schema: 'intake-packet/1',
+    fingerprint: createHash('sha256').update(JSON.stringify(['inception', sources])).digest('hex'),
+    sources,
+    omitted: 0,
+    instructions: INSTRUCTIONS,
+    local_model: localConfig()?.model ?? null,
+  };
+}
+
 export const EXCERPT_BREAK = '\n[... middle omitted by Quittary ...]\n';
 
 // The start and the end of a long document: later decisions sit at the bottom.

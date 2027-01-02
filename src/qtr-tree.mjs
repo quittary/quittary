@@ -424,6 +424,45 @@ export function addUser(tree, { user_id, kind = 'human', password, public_key = 
   return u;
 }
 
+// Self-registration: anyone who can reach the local dashboard may request an
+// account, but the account is inert until the owner approves it - the same
+// doctrine as everything else: the machine proposes, a human decides. Forced
+// to the minimum: human kind, viewer clearance, pending status.
+export function registerSelfUser(tree, { user_id, password }) {
+  validateSlugId(user_id, 'user_id');
+  if (tree.users[user_id]) fail('that username is taken - choose another');
+  if (typeof password !== 'string' || password.length < 8)
+    fail('password must be at least 8 characters');
+  if (password.length > 256) fail('password is too long');
+  const waiting = Object.values(tree.users).filter((u) => u.status === 'pending').length;
+  if (waiting >= 20) fail('too many accounts are already waiting - the owner needs to decide on those first');
+  const u = {
+    user_id, kind: 'human', clearance: 'viewer',
+    assigned: [],
+    grants: [],
+    admin_scope: [],
+    status: 'pending',
+    created_at: new Date().toISOString(),
+  };
+  u.password = hashPassword(password);
+  tree.users[user_id] = u;
+  return u;
+}
+
+// The owner's decision on a self-registered account: approval activates it,
+// decline removes it entirely - no limbo state persists.
+export function decidePendingUser(tree, { user_id, approve }) {
+  const u = tree.users[user_id];
+  if (!u || u.status !== 'pending') fail(`no pending user '${user_id}'`);
+  if (approve) {
+    u.status = 'active';
+    u.approved_at = new Date().toISOString();
+  } else {
+    delete tree.users[user_id];
+  }
+  return { user_id, approved: approve === true };
+}
+
 export function setUserPassword(tree, { user_id, password }) {
   const u = tree.users[user_id];
   if (!u) fail(`unknown user '${user_id}'`);
@@ -777,7 +816,10 @@ export function authenticate(tree, root, { user_id, password, second_factor }) {
   // errors would enumerate valid user_ids to anyone who can reach auth.
   if (!u || !u.password || !verifyPassword(password, u.password))
     fail('invalid credentials');
-  if (u.status !== 'active') fail(`user '${user_id}' is ${u.status}`);
+  if (u.status !== 'active') {
+    if (u.status === 'pending') fail('this account is waiting for the workspace owner to approve it');
+    fail(`user '${user_id}' is ${u.status}`);
+  }
   if (u.two_factor) {
     if (u.two_factor.kind === 'totp') {
       if (consumeSecondFactor(u, second_factor) === null)

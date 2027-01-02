@@ -224,7 +224,8 @@ legend{padding:0;font:400 19px var(--display)}
 .signin code{display:block;margin-top:10px;padding:12px;border-radius:10px;background:#f4f1e4;font:12px/1.6 var(--mono);overflow-wrap:anywhere}
 .feedback-invite{padding:16px clamp(16px,6vw,30px);border-top:1px dashed var(--edge);background:#f8f5e9;font-size:14px}
 .feedback-invite .link{margin-top:4px}
-#loginform[hidden]+.feedback-invite{display:none}
+#loginform[hidden]~.feedback-invite{display:none}
+.signin-register{margin-top:14px;text-align:center}
 .feedback-box{width:min(520px,calc(100vw - 28px));max-height:90dvh;overflow:auto;padding:clamp(16px,4vw,28px);border:1px solid var(--edge);border-radius:16px;background:var(--paper);color:var(--fg);overflow-wrap:anywhere}
 .feedback-box::backdrop{background:#12181299}
 .feedback-box h2{margin-top:6px;font-size:26px}
@@ -265,6 +266,11 @@ legend{padding:0;font:400 19px var(--display)}
 .inceptrack button[aria-current=step]{border-color:var(--accent);background:var(--bg)}
 .inceptrack button[aria-current=step] b{background:var(--accent);color:#221a08}
 .card.flat{border-style:dashed;box-shadow:none;margin-top:12px}
+.assistcard{border-color:var(--accent);border-style:solid;background:color-mix(in srgb,var(--accent) 6%,var(--paper))}
+.assistcard h3{margin-top:0}
+.assistcard label{display:block;margin-top:10px}
+.assistdetail{margin-top:8px}
+.assistdetail textarea{width:100%;box-sizing:border-box;font-size:12px;background:var(--bg)}
 .ipane textarea{width:100%;box-sizing:border-box}
 .fieldhelp{font-size:13px;color:var(--dim);margin:2px 0 4px}
 .stepcard h4{margin:0;font-size:15px}
