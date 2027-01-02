@@ -1677,7 +1677,12 @@ if (process.argv[1] && process.argv[1].endsWith('qtr-serve.mjs')) {
     ? ownerRecovery(root) : null;
   startServer(root, { port, host, recovery }).catch(async (err) => {
     // The launcher needs its own loopback listener, never a different app on the same port.
-    if (!launch || (host && host !== '127.0.0.1') || err.code !== 'EADDRINUSE') throw err;
+    // The probe-reuse path must apply to every launch, flag or no flag: the
+    // update restart spawns WITHOUT --open and boots faster than the old
+    // server yields, so gating this on `launch` crashed every handoff with an
+    // uncaught EADDRINUSE before the probe logic could even run - caught by
+    // the first genuine end-to-end update test, invisible to API-level tests.
+    if ((host && host !== '127.0.0.1') || err.code !== 'EADDRINUSE') throw err;
     const wanted = port ?? 4173;
     // Something already holds the canonical port. If it is a Quittary
     // dashboard serving THIS SAME workspace AT THIS SAME VERSION, a second
@@ -1700,7 +1705,7 @@ if (process.argv[1] && process.argv[1].endsWith('qtr-serve.mjs')) {
           && first.rootHash === second.rootHash && second.rootHash === mine
           && second.version === DASH_VERSION) {
         console.log(`This workspace is already serving at http://${BRAND_HOST}:${wanted} - opening it instead of starting a second copy.`);
-        if (process.env.QUITTARY_NO_OPEN !== '1') openBrowser(`http://${BRAND_HOST}:${wanted}`);
+        if (launch && process.env.QUITTARY_NO_OPEN !== '1') openBrowser(`http://${BRAND_HOST}:${wanted}`);
         process.exit(0);
       }
       if (second !== 'unreachable' && second !== 'foreign' && second.rootHash === mine && second.version !== DASH_VERSION)

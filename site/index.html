@@ -22,7 +22,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <aside class="launch" aria-label="Latest release">
 <div class="wrap">
-<strong><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0l2.1 7 6.4-3.5-3.5 6.4L24 12l-7 2.1 3.5 6.4-6.4-3.5L12 24l-2.1-7-6.4 3.5L7 14.1 0 12l7-2.1-3.5-6.4L9.9 7z"/></svg>v0.7.0 <span data-shipped="2027-01-02T07:45:40.279Z">is available</span></strong>
+<strong><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0l2.1 7 6.4-3.5-3.5 6.4L24 12l-7 2.1 3.5 6.4-6.4-3.5L12 24l-2.1-7-6.4 3.5L7 14.1 0 12l7-2.1-3.5-6.4L9.9 7z"/></svg>v0.7.1 <span data-shipped="2027-01-02T07:45:40.279Z">is available</span></strong>
 <span class="launch-detail">Proof travels with the work: Travelers return machine-verified results, and the launchpad ends update stranding for good.</span>
 <a href="#update">Update Quittary <span aria-hidden="true">&rarr;</span></a>
 </div>
@@ -142,6 +142,12 @@
 <h2 id="shipped-title">What we&rsquo;ve shipped</h2>
 <ol>
 <li>
+<div class="edition"><b>v0.7.1</b><time datetime="2027-01-02">Jan 2, 2027</time></div>
+<div><h3>The handoff, proven this time.</h3>
+<p>0.7.0 shipped a broken one-click restart and said so nowhere: the update-spawned new version boots faster than the old server yields, hit the busy port, and - because the graceful takeover logic was gated behind a flag the update flow deliberately never passes - crashed before it could wait. The first genuine end-to-end update test, run against the release within hours of shipping, caught what the API-level tests never exercised. The fix is six words; the regression test is the real handoff race, two versions and one port, failing before and passing after. If your update to 0.7.0 stalled after the restart, open the Quittary shortcut once - you are already on the new version.</p>
+<div class="release-links"><a href="#update">Update an existing workspace</a><a href="https://github.com/quittary/quittary/releases/tag/v0.7.1">Read the v0.7.1 release notes</a></div></div>
+</li>
+<li>
 <div class="edition"><b>v0.7.0</b><time datetime="2027-01-02">Jan 2, 2027</time></div>
 <div><h3>Proof travels with the work.</h3>
 <p>A Traveler can now carry a verification workpackage, run on a remote machine under confinement, and come home carrying machine-verified results instead of narrative claims: suite exits, artifact digests and staleness computed by verification loops, the verdict artifact ed25519-signed and checkable against the pinned key rather than trusted on prose. The brief renders them as verified state - fields that exist to say <i>do not redo what this proves</i>. The verification material itself travels under separate custody, so a worker cannot read the answer key it is being measured against. Also in this release: the update channel becomes a launchpad. One constant Quittary shortcut, repaired silently on every start, points at a tiny resolver that always launches the newest valid install - no launcher version can ever pin you backwards again, and the setup script now installs whatever is latest, so it un-strands anyone, forever. And the dashboard finally looks like the product: the golden-hour cover meets you at sign-in, evergreen runs through every surface, and the Q whose tail is the road home sits in your browser tab, taskbar and desktop.</p>
@@ -168,7 +174,7 @@
 <li>
 <div class="edition"><b>v0.5.0</b><time datetime="2027-01-02">Jan 2, 2027</time></div>
 <div><h3>Watch the machinery work.</h3>
-<p>The supervision measurements are no longer something you take on faith. Run <code>npx quittary@0.7.0 supervise --demo</code> with Node.js 22 or later: the production control loop classifies a worker's accident deaths at the action boundary, retries them without consuming the worker budget and closes only when the machine acceptance check passes - in seconds, in a temporary workspace, no setup. The worker is a scripted recording of measured failure modes and says so; the supervision is the shipping code path. Artifacts are preserved for inspection.</p>
+<p>The supervision measurements are no longer something you take on faith. Run <code>npx quittary@0.7.1 supervise --demo</code> with Node.js 22 or later: the production control loop classifies a worker's accident deaths at the action boundary, retries them without consuming the worker budget and closes only when the machine acceptance check passes - in seconds, in a temporary workspace, no setup. The worker is a scripted recording of measured failure modes and says so; the supervision is the shipping code path. Artifacts are preserved for inspection.</p>
 <div class="release-links"><a href="/evidence">Read the evidence</a><a href="#update">Update an existing workspace</a><a href="https://github.com/quittary/quittary/releases/tag/v0.5.0">Read the v0.5.0 release notes</a></div></div>
 </li>
 <li>
@@ -199,14 +205,14 @@
 <div class="edition"><b>v0.3.2</b><time datetime="2026-12-26">Dec 26, 2026</time></div>
 <div><h3>See what ran and what still needs review.</h3>
 <p>A worker hands over a fix. Was it just assigned, delivered, independently verified or accepted? Quittary keeps those steps separate, so the next person knows where to start.</p>
-<p>Try <code>npx --yes quittary@0.7.0 demo</code> with Node.js 22 or later. The disposable handoff stops at verified. Acceptance is still a separate decision.</p>
+<p>Try <code>npx --yes quittary@0.7.1 demo</code> with Node.js 22 or later. The disposable handoff stops at verified. Acceptance is still a separate decision.</p>
 <div class="release-links"><a href="/mcp">Inspect tools without sharing a project</a><a href="https://github.com/quittary/quittary/releases/tag/v0.3.2">Read the v0.3.2 release notes</a></div></div>
 </li>
 <li>
 <div class="edition"><b>v0.3.1</b><time datetime="2026-12-24">Dec 24, 2026</time></div>
 <div><h3>Share a project, not your dashboard.</h3>
 <p>Make someone an administrator on one project and they can manage it without seeing your other projects or the workspace roster. Each person signs in separately.</p>
-<p>Usage reporting is off by default. Run <code>npx quittary@0.7.0 analytics status</code> to see exactly what could be sent, without turning it on.</p>
+<p>Usage reporting is off by default. Run <code>npx quittary@0.7.1 analytics status</code> to see exactly what could be sent, without turning it on.</p>
 <div class="release-links"><a href="/privacy#waves">See what reporting shares</a><a href="https://github.com/quittary/quittary/releases/tag/v0.3.1">Read the v0.3.1 release notes</a></div></div>
 </li>
 <li>
@@ -238,17 +244,17 @@
 <section id="download" class="install" aria-labelledby="download-title">
 <div class="wrap">
 <div class="intro" id="update">
-<h2>Update to Quittary 0.7.0</h2>
+<h2>Update to Quittary 0.7.1</h2>
 <p>Already have projects? Save drafts and back up your original workspace (including state and metrics) and project folders. <b>Do not run init again.</b></p>
 <p><b>Running 0.6.2?</b> Sign in as the owner. Choose <b>Check for updates</b>, then <b>Install update</b> and confirm. When the dashboard offers to restart into the new version, confirm it - the old server hands the port over and the tab reloads itself. Landing on 0.7.0 installs the launchpad: one constant <b>Quittary</b> shortcut on your desktop and Start menu, repaired silently on every start, always launching the newest valid install. Older versioned shortcuts are retired automatically. From now on, the shortcut is the whole story.</p>
 <p><b>Running anything older, or your updates never seemed to arrive?</b> You may be stranded - earlier update channels could leave you behind with no offered path forward, silently. The fix is the same setup file you started with, and it now always installs the latest version: on macOS or Linux you can review and run the <a href="/quittary-setup.sh" download>setup script</a> again; on any system, run the manual command below once in your original workspace. Either way you land on the launchpad and never strand again.</p>
 <h3>Older versions or manual update</h3>
 <p>Stop the old dashboard first. With Node.js 22+ and npm, open a terminal in your <b>original workspace</b>. On Windows, open the folder in File Explorer, type <code>cmd</code> in the address bar and press Enter.</p>
 <h3>Windows (Command Prompt or PowerShell)</h3>
-<div class="command"><code id="cmd-windows-update">npx.cmd --prefix . --ignore-scripts quittary@0.7.0 serve --existing --open</code><button type="button" data-copy="cmd-windows-update" aria-label="Copy the Windows update command">Copy</button></div>
+<div class="command"><code id="cmd-windows-update">npx.cmd --prefix . --ignore-scripts quittary@0.7.1 serve --existing --open</code><button type="button" data-copy="cmd-windows-update" aria-label="Copy the Windows update command">Copy</button></div>
 <p class="copy-status" id="cmd-windows-update-status" role="status"></p>
 <h3>macOS or Linux</h3>
-<div class="command"><code id="cmd-update">npx --prefix . --ignore-scripts quittary@0.7.0 serve --existing --open</code><button type="button" data-copy="cmd-update" aria-label="Copy the update command">Copy</button></div>
+<div class="command"><code id="cmd-update">npx --prefix . --ignore-scripts quittary@0.7.1 serve --existing --open</code><button type="button" data-copy="cmd-update" aria-label="Copy the update command">Copy</button></div>
 <p class="copy-status" id="cmd-update-status" role="status"></p>
 <p>Run only the command for your system. If npm asks to download Quittary, confirm the version before continuing. For a custom port, append <code>--port</code> and the original port number. Check your project list and latest checkpoint. If anything is missing, stop and use your previous launcher in the same folder.</p>
 <p>If the workspace itself is a Quittary source checkout, use the launcher from a separate verified installation. Check the displayed version before resuming work.</p>
@@ -266,20 +272,20 @@
 <li>
 <h3>Set up, once</h3>
 <h4>Windows (Command Prompt or PowerShell)</h4>
-<div class="command"><code id="cmd-init">npx.cmd quittary@0.7.0 init</code><button type="button" data-copy="cmd-init" aria-label="Copy the Windows setup command">Copy</button></div>
+<div class="command"><code id="cmd-init">npx.cmd quittary@0.7.1 init</code><button type="button" data-copy="cmd-init" aria-label="Copy the Windows setup command">Copy</button></div>
 <p class="copy-status" id="cmd-init-status" role="status"></p>
 <h4>macOS or Linux</h4>
-<div class="command"><code id="cmd-init-nix">npx quittary@0.7.0 init</code><button type="button" data-copy="cmd-init-nix" aria-label="Copy the setup command">Copy</button></div>
+<div class="command"><code id="cmd-init-nix">npx quittary@0.7.1 init</code><button type="button" data-copy="cmd-init-nix" aria-label="Copy the setup command">Copy</button></div>
 <p class="copy-status" id="cmd-init-nix-status" role="status"></p>
 <p>npm asks to fetch the package the first time. Choose a lower-case ID such as <code>alex</code> and a password of 8 or more characters. Two-factor sign-in is optional.</p>
 </li>
 <li>
 <h3>Open the dashboard</h3>
 <h4>Windows (Command Prompt or PowerShell)</h4>
-<div class="command"><code id="cmd-serve">npx.cmd quittary@0.7.0 serve --open</code><button type="button" data-copy="cmd-serve" aria-label="Copy the Windows dashboard command">Copy</button></div>
+<div class="command"><code id="cmd-serve">npx.cmd quittary@0.7.1 serve --open</code><button type="button" data-copy="cmd-serve" aria-label="Copy the Windows dashboard command">Copy</button></div>
 <p class="copy-status" id="cmd-serve-status" role="status"></p>
 <h4>macOS or Linux</h4>
-<div class="command"><code id="cmd-serve-nix">npx quittary@0.7.0 serve --open</code><button type="button" data-copy="cmd-serve-nix" aria-label="Copy the dashboard command">Copy</button></div>
+<div class="command"><code id="cmd-serve-nix">npx quittary@0.7.1 serve --open</code><button type="button" data-copy="cmd-serve-nix" aria-label="Copy the dashboard command">Copy</button></div>
 <p class="copy-status" id="cmd-serve-nix-status" role="status"></p>
 <p>Run it from the same folder. Press Ctrl+C to stop. To come back later, run only this command.</p>
 </li>

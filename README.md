@@ -1,9 +1,9 @@
 # <img src="brand/quittary-kofi.png" width="48" alt=""> Quittary
 
 > [!TIP]
-> **[Quittary 0.7.0](https://github.com/quittary/quittary/releases/tag/v0.7.0)** returns Travelers with proof, not promises: machine-verified results - suite exits, artifact digests, staleness - signed ed25519 and rendered as verified state, so the next session knows what not to redo. The update channel becomes a launchpad that cannot strand you: one constant shortcut, repaired on every start, always launching the newest valid install. And the dashboard finally looks like the product - the golden-hour cover at sign-in, evergreen through every surface, the Q-road as the icon. [Update an existing workspace](https://quittary.com/travelers#update).
+> **[Quittary 0.7.1](https://github.com/quittary/quittary/releases/tag/v0.7.1)** returns Travelers with proof, not promises: machine-verified results - suite exits, artifact digests, staleness - signed ed25519 and rendered as verified state, so the next session knows what not to redo. The update channel becomes a launchpad that cannot strand you: one constant shortcut, repaired on every start, always launching the newest valid install. And the dashboard finally looks like the product - the golden-hour cover at sign-in, evergreen through every surface, the Q-road as the icon. [Update an existing workspace](https://quittary.com/travelers#update).
 > Connecting a project is a separate choice. Upgrading does not remove existing global connections.
-> [MCP setup and limits](https://github.com/quittary/quittary/blob/v0.7.0/docs/mcp.md) · [Reporting choices](https://quittary.com/privacy#waves)
+> [MCP setup and limits](https://github.com/quittary/quittary/blob/v0.7.1/docs/mcp.md) · [Reporting choices](https://quittary.com/privacy#waves)
 
 **Your chat ends. Your project continues.**
 
@@ -34,7 +34,7 @@ Already have projects? Save drafts, back up your original workspace (including `
 **Manual update or older dashboard:** Stop Quittary. With Node.js 22+ and npm, open a terminal in your original workspace and run the following (on Windows, use `npx.cmd` instead of `npx`):
 
 ```sh
-npx --prefix . --ignore-scripts quittary@0.7.0 serve --existing --open
+npx --prefix . --ignore-scripts quittary@0.7.1 serve --existing --open
 ```
 
 Keep using the new command or update your shortcut. For a custom port, append `--port` and the original port number. Check your project list and latest checkpoint. To roll back, stop it and use your previous launcher in the same folder.
@@ -53,14 +53,14 @@ Use a lowercase local username such as `alex` and a password of at least eight
 characters during setup. Two-factor sign-in is optional. Set up once:
 
 ```text
-npx quittary@0.7.0 init
+npx quittary@0.7.1 init
 ```
 
 Then open the dashboard from the same folder. Ctrl+C stops it; to come back
 later, run only this command:
 
 ```text
-npx quittary@0.7.0 serve --open
+npx quittary@0.7.1 serve --open
 ```
 
 In the dashboard, choose **Try an example**, then **Copy agent brief**. Review
@@ -72,14 +72,14 @@ don't initialize it again. To try a separate CLI example in the folder you
 just initialized, stop the dashboard first:
 
 ```text
-npx quittary@0.7.0 intent --objective "Ship the parser" --constraints "no paid APIs"
-npx quittary@0.7.0 checkpoint --summary "Tokenizer passes" --next "Handle nested blocks"
-npx quittary@0.7.0 resume
-npx quittary@0.7.0 travel parser.qtb.json
+npx quittary@0.7.1 intent --objective "Ship the parser" --constraints "no paid APIs"
+npx quittary@0.7.1 checkpoint --summary "Tokenizer passes" --next "Handle nested blocks"
+npx quittary@0.7.1 resume
+npx quittary@0.7.1 travel parser.qtb.json
 ```
 
 From a source checkout, use `node <path-to-this-clone>/qtr.mjs` instead of
-`npx quittary@0.7.0` (shown as `qtr` below).
+`npx quittary@0.7.1` (shown as `qtr` below).
 
 Walkthrough and limits: [docs/continuity.md](docs/continuity.md). The working
 traveler is private: **signed by default, readable by anyone holding it unless
@@ -95,6 +95,7 @@ something just as useful, even when that person was me a week later.
 
 ## What shipped
 
+- **[v0.7.1 - The handoff, proven this time](https://github.com/quittary/quittary/releases/tag/v0.7.1)** - the one-click restart shipped broken in 0.7.0 and is fixed for real, proven by the first genuine end-to-end update test.
 - **[v0.7.0 - Proof travels with the work](https://github.com/quittary/quittary/releases/tag/v0.7.0)** - Travelers carry verification workpackages and return machine-verified results instead of narrative claims; the launchpad makes stranding structurally impossible; the golden-hour identity unifies dashboard, site and shell.
 - **[v0.6.2 - The first hands-on evidence, answered](https://github.com/quittary/quittary/releases/tag/v0.6.2)** - the structure pane bridges to whatever agent you already use (copy the instruction, paste the reply, editable fields fill), sign-in gains owner-approved account creation, the browser tab carries the brand mark, and updates no longer strip it off the desktop shortcut.
 - **[v0.6.0 - Sign a project into being](https://github.com/quittary/quittary/releases/tag/v0.6.0)** - the inception wizard: one sentence to a signed, governed project in five panes, every field honest about the machine behavior it controls. No agent required; the machine proposes, a person signs.
@@ -126,7 +127,7 @@ For explicit access to one saved project without dashboard mediation, use
 Node.js 22+ and a **workspace-only** MCP configuration, never a global entry:
 
 ```text
-npx --yes quittary@0.7.0 mcp --project /absolute/path/to/project
+npx --yes quittary@0.7.1 mcp --project /absolute/path/to/project
 ```
 
 Use `--intake` instead of `--project` to review screened documents in a

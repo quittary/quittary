@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync } from 'node:fs';
 import { Script } from 'node:vm';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRegistry, saveRegistry, addTask } from '../src/qtr-identity.mjs';
@@ -1105,5 +1107,101 @@ test('inception creates the project folder for idea-only seeds, one level deep o
     if (server) await new Promise((r) => server.close(r));
     rmSync(dir, { recursive: true, force: true });
     rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+// The handoff race, exercised for real. Species history: the update restart
+// spawns the new version WITHOUT --open; the probe-reuse logic was gated
+// behind the launch flag, so a child hitting the still-alive old server
+// crashed with an uncaught EADDRINUSE in ~200ms - before the old server
+// yielded. The API-level restart tests never spawned a real child, so the
+// species shipped in the release notes as a feature. This test boots two
+// real copies of the package at different versions and runs the genuine
+// race: old server holds the port, child spawns (no --open, exactly as the
+// update flow spawns it), old server dies, the child must win the port.
+test('update handoff: a no---open child survives the busy port and wins the race', { timeout: 45000 }, async () => {
+  const timeoutMs = 25000;
+  const dir = project();
+  const { createTree: ct, saveTree: st } = await import('../src/qtr-tree.mjs');
+  st(ct({ adminId: 'nate', adminPassword: 'pw-1' }), dir);
+
+  // two copies of the package, differing only in version
+  const pkgroot = mkdtempSync(join(tmpdir(), 'qtr-handoff-'));
+  const copies = {};
+  const { cpSync } = await import('node:fs');
+  for (const [tag, ver] of [['old', '90.0.0'], ['new', '90.0.1']]) {
+    const dest = join(pkgroot, tag);
+    mkdirSync(dest, { recursive: true });
+    cpSync(join(__dirname, '..', 'qtr.mjs'), join(dest, 'qtr.mjs'));
+    cpSync(join(__dirname, '..', 'src'), join(dest, 'src'), { recursive: true });
+    writeFileSync(join(dest, 'package.json'), JSON.stringify({ name: 'quittary', version: ver, type: 'module' }));
+    copies[tag] = dest;
+  }
+
+  const port = 24100 + (process.pid % 500);
+  const procs = [];
+  // qtr.mjs is a dispatcher: it spawnSync-inherits stdio into the actual
+  // server grandchild. Pipes would be held open by an orphaned grandchild and
+  // node --test could never exit - so output goes to files, and kills target
+  // the whole process group (detached makes the dispatcher the group leader).
+  const { openSync, closeSync } = await import('node:fs');
+  const spawnServe = (copy, tag) => {
+    const logFile = join(pkgroot, tag + '.log');
+    const fd = openSync(logFile, 'a');
+    const p = spawn(process.execPath, [join(copy, 'qtr.mjs'), 'serve', '--existing', '--port', String(port)], {
+      cwd: dir, stdio: ['ignore', fd, fd], windowsHide: true, detached: true,
+      env: { ...process.env, QUITTARY_NO_OPEN: '1' },
+    });
+    closeSync(fd);
+    p.logFile = logFile;
+    procs.push(p);
+    return p;
+  };
+  const outOf = (p) => { try { return readFileSync(p.logFile, 'utf8'); } catch { return ''; } };
+  const killTree = (p) => {
+    if (process.platform !== 'win32') { try { process.kill(-p.pid, 'SIGKILL'); } catch {} }
+    try { p.kill('SIGKILL'); } catch {}
+  };
+  const who = async () => {
+    try {
+      const r = await fetch(`http://127.0.0.1:${port}/api/who`, { signal: AbortSignal.timeout(1500) });
+      return r.ok ? await r.json() : null;
+    } catch { return null; }
+  };
+  try {
+    // old version boots and holds the port
+    spawnServe(copies.old, 'old');
+    let w = null;
+    for (let i = 0; i < 30 && !(w && w.version === '90.0.0'); i++) { await new Promise((r) => setTimeout(r, 300)); w = await who(); }
+    console.error('[handoff-test] old serving: ' + JSON.stringify(w));
+    assert.equal(w && w.version, '90.0.0', 'old version serving: ' + outOf(procs[0]).slice(-300));
+
+    // the child spawns exactly as the update restart spawns it: no --open,
+    // parent still alive and holding the port
+    const child = spawnServe(copies.new, 'new');
+    let childExit = null;
+    child.on('exit', (c) => { childExit = c; });
+
+    // the parent yields shortly after, as in the real handoff
+    setTimeout(() => killTree(procs[0]), 1200);
+
+    // the child must survive the busy port and win: the port ends up
+    // answering with the NEW version
+    let final = null;
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 500));
+      final = await who();
+      if (final && final.version === '90.0.1') break;
+      if (childExit !== null && childExit !== 0) break;
+    }
+    console.error('[handoff-test] final probe: ' + JSON.stringify(final) + ' childExit: ' + childExit);
+    assert.equal(final && final.version, '90.0.1',
+      'the child must win the handoff, not crash. child output: ' + outOf(child).slice(-400));
+  } finally {
+    for (const p of procs) killTree(p);
+    await new Promise((r) => setTimeout(r, 800));
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(pkgroot, { recursive: true, force: true });
   }
 });
