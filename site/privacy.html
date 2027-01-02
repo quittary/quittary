@@ -21,7 +21,7 @@
 </header>
 <main id="main" class="narrow">
 <h1>Privacy Policy</h1>
-<p><b>Effective December 24, 2026 (policy version 0.3.2).</b></p>
+<p><b>Effective December 27, 2026 (website analytics update).</b></p>
 <p>Software notes updated December 26, 2026 for Quittary 0.4.0.</p>
 <h2>The software</h2>
 <p>Usage reporting is off by default. These actions use a network when you choose them:</p>
@@ -46,7 +46,9 @@
 <p>The destination is <code>https://quittary.app/api/analytics/v1/</code> followed by <code>checkpoint-saved</code>, <code>traveler-created</code>, <code>traveler-restored</code>, <code>mcp-resume</code> or <code>course-divergence</code>. Quittary sets <code>User-Agent: Quittary-Wave/1</code> and <code>X-Quittary-Wave: 1</code>. No message body, project text or path, assistant name, user or device ID, OS or app version. No redirects or retries. Cloudflare processes ordinary request metadata including IP address, headers and time under its retention policies. We use potentially sampled counts by UTC date, not a per-user event database. A 204 means accepted, not that the handoff helped. Counts cannot establish unique users or retention.</p>
 <p>Permissions and only the latest ongoing result for each event stay under <code>~/.quittary</code>. There is no local history for one-time reports. Git source builds, CI, Node tests and <code>DO_NOT_TRACK=1</code> suppress reporting without withdrawing saved consent.</p>
 <h2>This site</h2>
-<p>No visitor tracking scripts. Cloudflare hosts the site and processes request logs; our lookup endpoints count requests per IP address for a short time to limit abuse. Checkout, when open, is provided by Paddle and loads Paddle's script, which has its own storage and policy.</p>
+<p>On the homepage, Travelers, Guide, MCP, Contact and About pages, we use <a href="https://developers.cloudflare.com/web-analytics/">Cloudflare Web Analytics</a> to count page views and measure loading performance. The browser may send the page path, referrer, browser and device information and timing data to Cloudflare. Cloudflare processes the IP address to estimate location. This measurement does not use cookies or persistent visitor IDs.</p>
+<p>We exclude visitors Cloudflare locates in the European Economic Area, United Kingdom or Switzerland from this browser measurement. We do not enable it on checkout confirmation, hosted pickup, license recovery or file verification pages. Website visits do not enable optional Quittary software usage reporting.</p>
+<p>Cloudflare hosts the site and processes request logs; our lookup endpoints count requests per IP address for a short time to limit abuse. Checkout, when open, is provided by Paddle and loads Paddle's script, which has its own storage and policy.</p>
 <p>Optional tips open on Ko-fi. This site does not load a payment widget. If you follow the support link, Ko-fi and its payment providers handle your contribution under their own privacy policies.</p>
 <h2>Purchases</h2>
 <p>Paddle, our merchant of record, collects your email, name, billing address, payment and tax details under <a href="https://www.paddle.com/legal/privacy">its privacy policy</a>. We receive a purchase record (and may receive your email), never your card number. Order and license records are stored in Cloudflare and Paddle.</p>
