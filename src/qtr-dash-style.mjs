@@ -276,7 +276,6 @@ legend{padding:0;font:400 19px var(--display)}
 .dep-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
 .dep-row select{width:auto;min-width:170px}
 .checkrow{display:flex;align-items:center;gap:8px;margin-top:12px}
-.checkrow input{width:auto}
 .mapsummary{font-size:14px;margin:4px 0 14px;color:var(--dim)}
 .maplayer{margin-top:14px}
 .maplayer h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 6px}

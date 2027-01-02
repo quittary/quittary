@@ -418,11 +418,11 @@ export function inceptRenderApproval() {
     });
     return '<div class="item"><span class="grow"><b>' + (i + 1) + '. ' + esc(s.name) + '</b>'
       + '<span class="msg" style="display:block">done when: ' + (esc(s.acceptance) || '<em>not set - cannot be machine-closed</em>')
-      + ' ? ' + esc(s.who)
-      + (s.tools.length ? ' ? tools: ' + esc(s.tools.join(', ')) : '')
-      + (s.services.length ? ' ? services: ' + esc(s.services.join(', ')) : '')
-      + (deps.length ? ' ? depends on: ' + deps.join(', ') : '')
-      + (s.human_input ? ' ? waits for a human' : '')
+      + ' · ' + esc(s.who)
+      + (s.tools.length ? ' · tools: ' + esc(s.tools.join(', ')) : '')
+      + (s.services.length ? ' · services: ' + esc(s.services.join(', ')) : '')
+      + (deps.length ? ' · depends on: ' + deps.join(', ') : '')
+      + (s.human_input ? ' · waits for a human' : '')
       + '</span></span></div>';
   }).join('');
   review.innerHTML = '<div class="card flat"><h3>Objective</h3><p>' + esc(st.objective) + '</p>'
@@ -430,7 +430,7 @@ export function inceptRenderApproval() {
     + '<h3>' + st.steps.length + ' step' + (st.steps.length === 1 ? '' : 's') + '</h3>' + steps
     + '<h3>Signed perimeter</h3><p class="msg">folders: ' + (esc(perm.allowed_dirs.join(', ')) || '<em>none - agents touch nothing</em>')
     + '<br>tools: ' + (esc(perm.allowed_tools.join(', ')) || '<em>none</em>')
-    + '<br>network: ' + (perm.network ? 'allowed' : 'not allowed') + ' ? paid services: ' + (perm.paid ? 'allowed' : 'not allowed')
+    + '<br>network: ' + (perm.network ? 'allowed' : 'not allowed') + ' · paid services: ' + (perm.paid ? 'allowed' : 'not allowed')
     + '<br>never include: ' + esc(perm.never_include.join(', '))
     + '<br>run policy: ' + esc(perm.run_policy) + '</p></div>';
   document.getElementById('i-approval-folder').textContent = 'Project folder: ' + (st.seed.folder || '(none connected - choose one below before approving)');
