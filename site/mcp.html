@@ -34,7 +34,7 @@
 <li>Start the updated local dashboard on <code>127.0.0.1</code>. In a trusted editor that supports MCP Roots, open exactly one folder that is already enrolled in the dashboard.</li>
 <li>For this connection use <code>npx</code> with the arguments below, replacing 4173 with the dashboard port. No project path or password goes in the settings.</li>
 </ol>
-<pre tabindex="0" aria-label="Dashboard MCP arguments, one per line"><code>--yes
+<pre tabindex="0" role="group" aria-label="Dashboard MCP arguments, one per line"><code>--yes
 quittary@0.4.0
 mcp
 --dashboard
@@ -49,7 +49,7 @@ mcp
 <p>The catalog and dashboard MCP connection do not send usage reports. The MCP events described here apply only to explicit <code>--project</code> connections.</p>
 <p>Quittary is private by default. You could pick up a project every morning and we&rsquo;d still be over here tapping the microphone.</p>
 <p>Want to give us a little wave? Run one of these in your own terminal before you try the handoff, or skip it. Quittary works exactly the same either way.</p>
-<pre tabindex="0" aria-label="Optional reporting commands, one per line"><code>npx quittary@0.4.0 analytics status
+<pre tabindex="0" role="group" aria-label="Optional reporting commands, one per line"><code>npx quittary@0.4.0 analytics status
 npx quittary@0.4.0 analytics once
 npx quittary@0.4.0 analytics on
 npx quittary@0.4.0 analytics off</code></pre>
