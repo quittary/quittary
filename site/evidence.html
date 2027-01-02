@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evidence - Quittary</title>
+<meta name="description" content="The measurements behind Quittary's design: how AI worker sessions actually die at handoffs, and what measurably closes them.">
+<link rel="canonical" href="https://quittary.com/evidence">
+<meta property="og:url" content="https://quittary.com/evidence">
+<meta property="og:title" content="Evidence - Quittary">
+<meta property="og:description" content="The measurements behind Quittary's design: how AI worker sessions actually die at handoffs, and what measurably closes them.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<a class="brand" href="/travelers"><svg aria-hidden="true" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h11l6 6v13H6z"/><path d="M17 3v6h6"/><circle cx="13.5" cy="15.5" r="4"/><path d="M16 18l5 6"/></svg><span>Quittary&trade;</span></a>
+<nav aria-label="Site"><a href="/howto">How it works</a><a href="/travelers#support">Support</a><a href="/travelers#download">Get started</a></nav>
+</header>
+<main id="main" class="narrow">
+<h1>Evidence</h1>
+<p class="lead">Quittary's design rests on pre-registered measurements of what AI workers actually do at handoffs. This page is the short version, with the limits stated as plainly as the results.</p>
+
+<section><h2>What was measured</h2>
+<p>A local harness drives real worker sessions (one open-weights model, gpt-oss:20b, running locally) through synthetic tasks with machine-checked completion. Each experiment pre-registers its predictions before any run fires, alternates or randomizes conditions, and audits specimens against raw session logs. Sample sizes are small (typically 24-64 runs per arm). This is one model in one harness: treat the numbers as evidence about a mechanism, not as universal rates.</p>
+</section>
+
+<section><h2>The chain of findings</h2>
+<ol>
+<li><b>Passive records are never read.</b> Across 22 handoffs with a thorough written record available, zero workers opened it. Continuity that waits to be read does not exist for agentic work. Information must arrive in the channel the worker actually consumes.</li>
+<li><b>Information was never the constraint.</b> Giving workers byte-perfect, correct completion payloads saved no one. Workers die at the action boundary - composing the right call and failing to emit it as a tool invocation.</li>
+<li><b>Machine-verified state, injected at dispatch, eliminates redo-work</b> (p &lt; 0.0001). This is why state assertions are computed by verification loops and injected into the brief and MCP rather than left in a file.</li>
+<li><b>Retry wording measurably does not matter - twice, independently.</b> Escalation-crafted retries converted no better than a generic "continue the work", for accident deaths and for completion-narrative deaths alike. The retry itself is the medicine.</li>
+<li><b>The package closes work that bare handoffs fumble.</b> In the product A/B (24 runs per arm, interleaved): 21 of 24 supervised handoffs closed against 7 of 24 bare (Fisher exact, one-sided p &lt; 0.0001), at identical median wall clock. The supervision layer absorbed more accident sessions (19) than productive worker fires (16) - the retries fire on sessions that were already dead, which is why the medicine is free.</li>
+</ol>
+</section>
+
+<section><h2>How workers actually die: the species taxonomy</h2>
+<p>Deaths at the action boundary cluster into classifiable species. Practitioners will recognize some of these:</p>
+<ul>
+<li><b>claim-payload-prose</b> - the worker composes a correct, byte-perfect tool call and emits it as plain text. Nothing invokes. The session ends believing it finished.</li>
+<li><b>pseudo-syntax-prose</b>, <b>argument-fragment-prose</b>, <b>markdown-claim-prose</b> - variants of the same genus: the invocation rendered as markdown, fragments, or near-syntax.</li>
+<li><b>void</b> and <b>tail-void</b> - empty generations, mid-work or at the final action.</li>
+<li><b>transport-death</b> - the session infrastructure itself fails before behavior can matter.</li>
+<li><b>completion-narrative</b> - the worker verifies completion, narrates completion, and ends without invoking anything. The work is done; the closing move never happens.</li>
+<li><b>refutation-loop</b> - claims are invoked but malformed (for example, a digest under the wrong field name), refuted, and resubmitted unconformed.</li>
+</ul>
+<p>Accident species are infrastructure failures, not worker failures. Quittary's orchestration primitive retries them without consuming the worker's budget. The remaining species are the open measurement targets, documented as such rather than claimed solved.</p>
+</section>
+
+<section><h2>What this does not show</h2>
+<ul>
+<li>One worker model. Species rates are model-dependent - in the same harness, a second model never once exhibited the action-boundary genus where the first exhibited it roughly once per run. Closure rates do not transfer across models without replication. The census tooling (<code>qtr census</code>) exists precisely because of this.</li>
+<li>Synthetic, verification-bounded tasks. Real projects are messier in both directions.</li>
+<li>Small samples. The effects reported are large; the exact rates are not precisely estimated.</li>
+<li>The nulls are as load-bearing as the positives: information injection beyond the machine-verified core, and all retry-content variation, measured as no-ops. Features resting on those ideas were not built.</li>
+</ul>
+</section>
+
+<section><h2>Check the work</h2>
+<p>The measurements, pre-registrations, amendments and specimen audits live in the harness custody chain. The design inputs they produced - and the places implementation diverged from plan - are documented in <a href="https://github.com/quittary/quittary/blob/main/docs/orchestration.md">docs/orchestration.md</a>. If a claim on this page cannot be traced to a pre-registered measurement, treat it as unmeasured.</p>
+</section>
+</main>
+<footer>
+<nav aria-label="More"><a href="/howto">Guide</a><a href="/about">About</a><a href="/verify">Verify a file</a><a href="/recover">Recover a license</a><a href="/terms">Terms</a><a href="/accessibility">Accessibility</a><a href="/privacy">Privacy</a><a href="/refund">Refunds</a><a href="/contact">support@quittary.dev</a><a href="https://github.com/quittary/quittary">Source</a></nav>
+<p>Quittary is operated by Nathan Katz. Source-available under BUSL-1.1; recipient tools under Apache-2.0.</p>
+</footer>
+</body>
+</html>

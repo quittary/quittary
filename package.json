@@ -1,6 +1,6 @@
 {
   "name": "quittary",
-  "version": "0.3.5",
+  "version": "0.4.0",
   "description": "The project owns its context: move it to a new machine or IDE and a new agent continues. Signed travelers, local control plane, licensed client deliveries.",
   "type": "module",
   "bin": {
@@ -47,6 +47,7 @@
     "docs/traveler-format.md",
     "docs/agent-hooks.md",
     "docs/mcp.md",
+    "docs/orchestration.md",
     "README.md",
     "LICENSE",
     "SECURITY.md",

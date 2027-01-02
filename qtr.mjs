@@ -39,7 +39,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join, resolve, isAbsolute } from 'node:path';
-import { writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { writeFileSync, readFileSync, mkdirSync, existsSync } from 'node:fs';
 import { reportEvent } from './src/qtr-analytics.mjs';
 
 // PKG is where this file's code lives; ROOT is the project being worked
@@ -903,9 +903,26 @@ switch (cmd) {
 
   case 'checkpoint': {
     const { checkpoint } = await import('./src/qtr-continuity.mjs');
-    const memory = checkpoint(ROOT, await projectId(), fieldsFrom([
+    const fields = fieldsFrom([
       'summary', 'next', 'decision', 'reason', 'supersedes', 'failed', 'blocker', 'evidence', 'files', 'environment',
-    ]));
+      'state-assertions', 'machine-diagnosis', 'action-failure',
+    ]);
+    // Machine-verified fields arrive as paths to machine-authored JSON files
+    // (never hand-typed inline): a verification harness writes the JSON, the
+    // CLI loads it, the schema validates it. A file containing JSON null
+    // clears the field (a clean close clears the last action_failure).
+    for (const [flag, key] of [
+      ['state-assertions', 'state_assertions'],
+      ['machine-diagnosis', 'machine_diagnosis'],
+      ['action-failure', 'action_failure'],
+    ]) {
+      if (fields[flag] === undefined) continue;
+      const path = resolve(ROOT, fields[flag]);
+      if (!existsSync(path)) fail(`--${flag} file not found: ${fields[flag]}`);
+      fields[key] = JSON.parse(readFileSync(path, 'utf8'));
+      delete fields[flag];
+    }
+    const memory = checkpoint(ROOT, await projectId(), fields);
     out({ checkpoint: memory.history.at(-1), agent_brief: 'state/CONTINUE.md' });
     reportEvent('checkpoint-saved');
     break;
@@ -921,6 +938,26 @@ switch (cmd) {
     const brief = localBrief(ROOT, memory, registry);
     if (has('--json')) out({ memory, brief });
     else console.log(brief);
+    break;
+  }
+
+  case 'census': {
+    // Model-aptitude census: reads a supervisor telemetry JSONL and reports
+    // per-model accident rates by species. Measured fact made visible -
+    // worker reliability is model-dependent and nobody else quantifies it.
+    const { aptitudeCensus } = await import('./src/qtr-orchestrate.mjs');
+    const path = args.find((a) => !a.startsWith('--'));
+    if (!path) fail('census needs a telemetry JSONL path');
+    const census = aptitudeCensus(resolve(ROOT, path));
+    if (has('--json')) { out(census); break; }
+    const models = Object.entries(census);
+    if (!models.length) { console.log('No sessions recorded.'); break; }
+    for (const [model, m] of models) {
+      const rate = m.sessions ? (100 * m.accidents / m.sessions).toFixed(1) : '0.0';
+      console.log(`${model}: ${m.sessions} sessions, ${m.accidents} accidents (${rate}%)`);
+      for (const [species, n] of Object.entries(m.species).sort((a, b) => b[1] - a[1]))
+        console.log(`  ${species}: ${n}`);
+    }
     break;
   }
 
@@ -1262,6 +1299,9 @@ switch (cmd) {
   checkout <proj> -u <user> -p <pw> [--totp c] [--checkout-totp c] [--ttl ms] | checkin <token> [--note text]
   activate <serial> | reverify          record or re-check a purchase (optional for local use)
   intent --objective text [--constraints text] | checkpoint --summary text --next text [...]
+    checkpoint machine inputs: --state-assertions <file.json> | --machine-diagnosis <file.json> | --action-failure <file.json>
+    (machine-authored JSON only; a file containing JSON null clears the field)
+  census <telemetry.jsonl> [--json]    model-aptitude census from supervisor telemetry
   resume [--json] | travel <out.qtb.json> [--key-pass pw] [--context-only] [--encrypt]
   analytics [status|once|on|off]       optional usage reporting (off by default)
   mcp                                  stdio tool catalog; no project access

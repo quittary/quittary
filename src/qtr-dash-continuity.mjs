@@ -24,8 +24,49 @@ export function continuitySummary(c) {
     + (latest ? '' : '<div class="notice plain"><div>Save what happened and your next step. Then copy the brief to a new chat.</div></div>')
     + (latest && latest.blocker ? '<div class="notice bad"><div><b>Blocked:</b> ' + esc(latest.blocker) + '</div></div>' : '')
     + '<p class="eyebrow">Next action</p><p class="nextstep">' + esc(c.next || 'Not recorded yet.') + '</p>'
+    + machineSectionsHtml(c)
     + '<div class="facts">' + fact('Latest checkpoint' + (latest ? ' · #' + latest.id + ' · ' + latest.at.slice(0, 16).replace('T', ' ') + 'Z' : ''), latest ? latest.summary : 'None yet.')
     + fact('Objective', c.objective || 'Not recorded yet.') + '</div>';
+}
+
+// Machine-verified sections render immediately after the next action - the
+// same placement doctrine as the agent brief, because it was measured: passive
+// records placed low or off-channel go unread, machine state presented high in
+// the channel eliminates redo-work. Written by verification loops only, never
+// hand-entered; the dashboard shows them exactly as recorded.
+export function machineSectionsHtml(c) {
+  const row = (text) => '<p class="pre">' + esc(text) + '</p>';
+  let out = '';
+  const a = c.state_assertions;
+  if (a) {
+    const stale = a.staleness === 'writes-after-verification';
+    const rows = ['Computed by ' + a.computed_by + ' at ' + a.computed_at];
+    if (a.suites) for (const [name, s] of Object.entries(a.suites)) rows.push('suite ' + name + ': ' + (s.exit === 0 ? 'PASS' : 'FAIL (exit ' + s.exit + ')') + ' at ' + s.at);
+    if (a.artifacts) {
+      const entries = Object.entries(a.artifacts);
+      rows.push(entries.length + ' verified artifact' + (entries.length === 1 ? '' : 's') + ':');
+      for (const [p, art] of entries) rows.push('  ' + p + ' sha256:' + String(art.sha256).slice(0, 16) + '… (digested ' + art.digested_at + ')');
+    }
+    if (a.reverify) rows.push('reverify: ' + a.reverify);
+    out += (stale
+      ? '<div class="notice bad"><div><b>Verified state is stale:</b> writes happened after verification - treat verdicts as void until recomputed.</div></div>'
+      : '')
+      + '<p class="eyebrow">Verified state (machine-computed)</p><div class="facts">' + rows.map(row).join('') + '</div>';
+  }
+  const f = c.action_failure;
+  if (f) {
+    out += '<p class="eyebrow">Last action failure (machine-detected)</p><div class="facts">'
+      + row('Species: ' + f.species + ' at ' + f.at + (f.intended_tool ? ' - intended tool: ' + f.intended_tool : ''))
+      + (f.verbatim_fragment ? row('Fragment: ' + f.verbatim_fragment) : '')
+      + row('An accident of mechanism, not refusal or incompetence; the work itself may be complete and correct.')
+      + '</div>';
+  }
+  const d = c.machine_diagnosis;
+  if (d && d.superseded !== true) {
+    out += '<p class="eyebrow">Machine diagnosis (verbatim)</p><div class="facts">'
+      + row('Source: ' + d.source + ' at ' + d.at) + row(d.verbatim) + '</div>';
+  }
+  return out;
 }
 
 export function historyHtml(history) {
@@ -390,6 +431,6 @@ export function showImport(done) {
 }
 
 export const DASH_CLIENT = [
-  copyText, continuitySummary, historyHtml, showDraft, continuityPanel, wireContinuity, refreshContinuity,
+  copyText, machineSectionsHtml, continuitySummary, historyHtml, showDraft, continuityPanel, wireContinuity, refreshContinuity,
   deliveryPanel, wireDelivery, impbundle, showImport,
 ].map(String).join('\n');
