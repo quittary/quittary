@@ -53,8 +53,37 @@ export function inceptView() {
 <div id="i-map"></div>
 <div class="row"><button type="button" class="btn small" id="i-map-back">Back to structure</button><button type="button" class="btn gold" id="i-map-next">Continue to permissions</button></div>
 </div></section>
-<section class="ipane" id="ipane-4" hidden><div class="card"><h2>Permissions</h2><p class="msg">Pane under construction in this build.</p></div></section>
-<section class="ipane" id="ipane-5" hidden><div class="card"><h2>Approval</h2><p class="msg">Pane under construction in this build.</p></div></section>`;
+<section class="ipane" id="ipane-4" hidden>
+<div class="card"><h2>What agents may use</h2>
+<p class="lead">This is the signed perimeter: the exact tools, folders and capabilities an agent may use on this project. Your approval signature attests to exactly this - pre-filled from your steps, editable before you sign.</p>
+<label for="i-perm-dirs">Folders agents may touch <span class="msg">- comma-separated, absolute paths</span></label>
+<p class="fieldhelp">Nothing outside these folders may be read or written by any agent, ever. Pre-filled with the connected folder.</p>
+<input id="i-perm-dirs" autocomplete="off" placeholder="C:\Projects\my-project">
+<label for="i-perm-tools">Tools agents may run <span class="msg">- comma-separated program names</span></label>
+<p class="fieldhelp">Pre-filled as the union of what your steps asked for. Removing one here does not remove it from the step - it means the step cannot run, which the supervisor will surface instead of silently failing.</p>
+<input id="i-perm-tools" autocomplete="off" placeholder="node, ffmpeg">
+<div class="permgate"><label class="checkrow"><input type="checkbox" id="i-perm-network"> <b>Network access</b></label>
+<p class="fieldhelp">May agents reach the network at all? Any step naming a service needs this. Without it those steps wait for a human - honestly surfaced, never silently retried.</p>
+<p class="msg warn" id="i-perm-network-note" hidden></p></div>
+<div class="permgate"><label class="checkrow"><input type="checkbox" id="i-perm-paid"> <b>Paid services</b></label>
+<p class="fieldhelp">May agents spend money (paid APIs, metered services)? Off means cost-incurring actions always wait for you.</p></div>
+<label for="i-perm-never">Never include <span class="msg">- comma-separated file patterns agents may not read or carry</span></label>
+<p class="fieldhelp">Secret-shaped files are excluded from bundles and disclosures even when they sit inside an allowed folder.</p>
+<input id="i-perm-never" autocomplete="off">
+<label for="i-perm-policy">Run policy <span class="msg">- how steps may execute after approval</span></label>
+<p class="fieldhelp"><b>barrier</b>: every step waits for your go. <b>auto</b>: eligible steps run when unblocked. <b>auto-skip</b>: may skip steps blocked on decisions or reviews - never the hard barriers (checkout, sign-in, quarantine). Steps missing requirements stay human-gated in every mode.</p>
+<select id="i-perm-policy"><option value="barrier" selected>barrier - I approve each step</option><option value="auto">auto - run eligible steps when unblocked</option><option value="auto-skip">auto-skip - run and skip decision/review blockers</option></select>
+<div class="row"><button type="button" class="btn small" id="i-perm-back">Back to the map</button><button type="button" class="btn gold" id="i-perm-next">Review and approve</button></div>
+</div></section>
+<section class="ipane" id="ipane-5" hidden>
+<div class="card"><h2>Review and approve</h2>
+<p class="lead">This is the signing act. Approving mints the project's birth certificate in one governed pass: the continuity record agents resume from, the manager brief, and the signed scope manifest that bounds everything agents may do. Until you approve, none of this exists.</p>
+<div id="i-review"></div>
+<div class="form-grid"><div><label for="i-proj-name">Project name</label><input id="i-proj-name" maxlength="100" autocomplete="off"></div>
+<div><label for="i-proj-id">Project ID <span class="msg">- lowercase letters, numbers, hyphens</span></label><input id="i-proj-id" pattern="[a-z0-9][a-z0-9\-]{1,60}" autocomplete="off"></div></div>
+<p class="msg" id="i-approval-folder"></p>
+<div class="row"><button type="button" class="btn small" id="i-approval-back">Back to permissions</button><button type="button" class="btn gold" id="i-approve">Approve and mint the project</button><span id="i-approval-msg" class="msg bad" role="alert"></span></div>
+</div></section>`;
 }
 
 // --------------------------------------------------------------- client ---
@@ -334,7 +363,133 @@ export function inceptRenderMap() {
 }
 
 export function inceptRenderPerimeter() {
-  // Slice A4 replaces this with the permissions pane logic.
+  const st = inceptState();
+  const perm = st.perimeter;
+  // prefill only while untouched - user edits win over re-derivation
+  if (!perm.touched) {
+    perm.allowed_dirs = st.seed.folder ? [st.seed.folder] : [];
+    const tools = new Set();
+    for (const s of st.steps) for (const t of s.tools) tools.add(t);
+    perm.allowed_tools = [...tools];
+    perm.network = st.steps.some((s) => s.services.length);
+    perm.never_include = ['*.pem', '*.key', '.env*', 'secrets.*', '*credential*'];
+    perm.run_policy = 'barrier';
+  }
+  document.getElementById('i-perm-dirs').value = perm.allowed_dirs.join(', ');
+  document.getElementById('i-perm-tools').value = perm.allowed_tools.join(', ');
+  document.getElementById('i-perm-network').checked = perm.network;
+  document.getElementById('i-perm-paid').checked = perm.paid;
+  document.getElementById('i-perm-never').value = perm.never_include.join(', ');
+  document.getElementById('i-perm-policy').value = perm.run_policy;
+  inceptPermNetworkNote();
+}
+
+export function inceptPermNetworkNote() {
+  const st = inceptState();
+  const on = document.getElementById('i-perm-network').checked;
+  const note = document.getElementById('i-perm-network-note');
+  const services = [...new Set(st.steps.flatMap((s) => s.services))];
+  if (!on && services.length) {
+    note.hidden = false;
+    note.textContent = 'Steps name services (' + services.join(', ') + ') but network is off - those steps will wait for a human.';
+  } else note.hidden = true;
+}
+
+export function inceptPermCollect() {
+  const perm = inceptState().perimeter;
+  perm.touched = true;
+  perm.allowed_dirs = inceptListParse(document.getElementById('i-perm-dirs').value);
+  perm.allowed_tools = inceptListParse(document.getElementById('i-perm-tools').value);
+  perm.network = document.getElementById('i-perm-network').checked;
+  perm.paid = document.getElementById('i-perm-paid').checked;
+  perm.never_include = inceptListParse(document.getElementById('i-perm-never').value);
+  perm.run_policy = document.getElementById('i-perm-policy').value;
+  return perm;
+}
+
+export function inceptRenderApproval() {
+  const st = inceptState();
+  const perm = st.perimeter;
+  const review = document.getElementById('i-review');
+  const steps = st.steps.map((s, i) => {
+    const deps = s.deps.map((d) => {
+      const dep = st.steps.find((x) => x.id === d.id);
+      return esc((dep && dep.name) || d.id) + ' (' + d.strength + ')';
+    });
+    return '<div class="item"><span class="grow"><b>' + (i + 1) + '. ' + esc(s.name) + '</b>'
+      + '<span class="msg" style="display:block">done when: ' + (esc(s.acceptance) || '<em>not set - cannot be machine-closed</em>')
+      + ' ? ' + esc(s.who)
+      + (s.tools.length ? ' ? tools: ' + esc(s.tools.join(', ')) : '')
+      + (s.services.length ? ' ? services: ' + esc(s.services.join(', ')) : '')
+      + (deps.length ? ' ? depends on: ' + deps.join(', ') : '')
+      + (s.human_input ? ' ? waits for a human' : '')
+      + '</span></span></div>';
+  }).join('');
+  review.innerHTML = '<div class="card flat"><h3>Objective</h3><p>' + esc(st.objective) + '</p>'
+    + (st.constraints.filter((x) => x.trim()).length ? '<h3>Constraints</h3><ul>' + st.constraints.filter((x) => x.trim()).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '')
+    + '<h3>' + st.steps.length + ' step' + (st.steps.length === 1 ? '' : 's') + '</h3>' + steps
+    + '<h3>Signed perimeter</h3><p class="msg">folders: ' + (esc(perm.allowed_dirs.join(', ')) || '<em>none - agents touch nothing</em>')
+    + '<br>tools: ' + (esc(perm.allowed_tools.join(', ')) || '<em>none</em>')
+    + '<br>network: ' + (perm.network ? 'allowed' : 'not allowed') + ' ? paid services: ' + (perm.paid ? 'allowed' : 'not allowed')
+    + '<br>never include: ' + esc(perm.never_include.join(', '))
+    + '<br>run policy: ' + esc(perm.run_policy) + '</p></div>';
+  document.getElementById('i-approval-folder').textContent = 'Project folder: ' + (st.seed.folder || '(none connected - choose one below before approving)');
+  // identity prefill
+  if (!st.project_id) {
+    const base = st.name || (st.seed.folder ? st.seed.folder.split(/[\\/]/).filter(Boolean).pop() : '') || st.objective;
+    st.project_id = slugFrom(base) || 'new-project';
+  }
+  if (!st.name) st.name = st.seed.folder ? st.seed.folder.split(/[\\/]/).filter(Boolean).pop() : '';
+  document.getElementById('i-proj-id').value = st.project_id;
+  document.getElementById('i-proj-name').value = st.name;
+}
+
+export function inceptPayload() {
+  const st = inceptState();
+  return {
+    project_id: document.getElementById('i-proj-id').value.trim(),
+    name: document.getElementById('i-proj-name').value.trim(),
+    canonical_root: st.seed.folder,
+    objective: st.objective,
+    constraints: st.constraints.filter((x) => x.trim()),
+    deliverables: st.steps.map((s) => ({
+      id: s.id, name: s.name.trim(), acceptance: s.acceptance,
+      who: s.who, where: s.where,
+      requires: {
+        human_input: s.human_input === true,
+        tools: s.tools, services: s.services, decisions: s.decisions,
+        questions: s.questions,
+        depends_on: s.deps,
+      },
+    })),
+    run_policy: { mode: st.perimeter.run_policy, skip: [] },
+    perimeter: {
+      allowed_tools: st.perimeter.allowed_tools,
+      network: st.perimeter.network,
+      paid: st.perimeter.paid,
+      never_include: st.perimeter.never_include,
+      extra_dirs: st.perimeter.allowed_dirs.filter((d) => d !== st.seed.folder),
+    },
+  };
+}
+
+export async function inceptApprove() {
+  const msg = document.getElementById('i-approval-msg');
+  msg.textContent = '';
+  const st = inceptState();
+  if (!st.seed.folder) { msg.textContent = 'A project folder is required - go back to the seed step and connect one.'; return; }
+  const id = document.getElementById('i-proj-id').value.trim();
+  if (!/^[a-z0-9][a-z0-9-]{1,60}$/.test(id)) { msg.textContent = 'The project id must be lowercase letters, numbers and hyphens.'; return; }
+  const btn = document.getElementById('i-approve');
+  btn.disabled = true;
+  msg.textContent = '';
+  const r = await api('/api/admin/incept', inceptPayload());
+  btn.disabled = false;
+  if (!r.project_id) { msg.textContent = r.error || 'Inception failed.'; return; }
+  // birth complete: clear the draft so a second inception starts clean
+  delete window.INCEPT;
+  await load(true);
+  openProject(r.project_id);
 }
 
 export function wireIncept() {
@@ -347,8 +502,13 @@ export function wireIncept() {
   document.getElementById('i-structure-next').onclick = inceptStructureNext;
   document.getElementById('i-map-back').onclick = () => { inceptRenderStructure(); inceptGo(2); };
   document.getElementById('i-map-next').onclick = () => { inceptRenderPerimeter(); inceptGo(4); };
+  document.getElementById('i-perm-back').onclick = () => { inceptRenderMap(); inceptGo(3); };
+  document.getElementById('i-perm-network').addEventListener('change', inceptPermNetworkNote);
+  document.getElementById('i-perm-next').onclick = () => { inceptPermCollect(); inceptRenderApproval(); inceptGo(5); };
+  document.getElementById('i-approval-back').onclick = () => { inceptRenderPerimeter(); inceptGo(4); };
+  document.getElementById('i-approve').onclick = inceptApprove;
   document.getElementById('i-add-constraint').onclick = () => { inceptState().constraints.push(''); inceptRenderStructure(); const inps = document.querySelectorAll('[data-con]'); if (inps.length) inps[inps.length - 1].focus(); };
 }
 
-export const INCEPT_CLIENT = [inceptState, inceptGo, inceptSeedCollect, inceptScanFolder, inceptSeedNext, inceptRenderStructure, inceptSlug, inceptListParse, inceptAddStep, inceptStructureNext, inceptRenderMap, inceptRenderPerimeter, wireIncept]
+export const INCEPT_CLIENT = [inceptState, inceptGo, inceptSeedCollect, inceptScanFolder, inceptSeedNext, inceptRenderStructure, inceptSlug, inceptListParse, inceptAddStep, inceptStructureNext, inceptRenderMap, inceptRenderPerimeter, inceptPermNetworkNote, inceptPermCollect, inceptRenderApproval, inceptPayload, inceptApprove, wireIncept]
   .map(String).join('\n');

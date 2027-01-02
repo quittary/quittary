@@ -275,3 +275,51 @@ test('clearReeval invalidates verified old-scope work, preserves history/barrier
     assert.deepEqual(regFinal.tasks['dl-done'].acceptance, oldAcceptanceDone);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('founding CR carries the proposed perimeter into the signed manifest', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'qtr-scr-perim-'));
+  try {
+    mkdirSync(join(dir, 'state'), { recursive: true });
+    const tree = createTree({ adminId: 'nate', adminPassword: APW });
+    registerTreeProject(tree, dir, { project_id: 'proj-p', canonical_root: dir });
+    saveTree(tree, dir);
+    ensureProjectKeys(dir, 'proj-p');
+    saveRegistry(createRegistry({ projectId: 'proj-p', name: 'P', root: dir }), join(dir, 'state', 'registry.json'));
+    const o = authenticate(loadTree(dir), dir, { user_id: 'nate', password: APW });
+
+    const req = submitScopeChange(loadTree(dir), dir, o, {
+      project_id: 'proj-p',
+      summary: 'founding inception',
+      deliverables: [{ id: 'dl-a', name: 'A', requires: { tools: ['node'], services: ['stripe-key'], depends_on: [] } }],
+      run_policy: { mode: 'barrier', skip: [] },
+      perimeter: {
+        allowed_tools: ['node', 'ffmpeg'], network: true, paid: false,
+        never_include: ['*.pem', '.env*'], extra_dirs: [],
+      },
+    });
+    // the proposal record itself carries the perimeter - the transparency trail
+    assert.deepEqual(req.perimeter.allowed_tools, ['node', 'ffmpeg']);
+    decideScopeChange(loadTree(dir), dir, o, { project_id: 'proj-p', request_id: req.request_id, approve: true });
+    const signed = JSON.parse(readFileSync(join(dir, 'state', 'scope.json'), 'utf8'));
+    assert.deepEqual(signed.manifest.allowed_tools, ['node', 'ffmpeg']);
+    assert.equal(signed.manifest.network, true);
+    assert.equal(signed.manifest.paid, false);
+    assert.deepEqual(signed.manifest.never_include, ['*.pem', '.env*']);
+    // the project root is always inside allowed_dirs
+    assert.equal(signed.manifest.allowed_dirs[0], dir);
+
+    // malformed perimeters never reach the queue
+    for (const bad of [
+      { network: 'yes' },
+      { allowed_tools: 'node' },
+      { unknown_field: [] },
+      { never_include: ['x'.repeat(301)] },
+    ]) {
+      assert.throws(() => submitScopeChange(loadTree(dir), dir, o, {
+        project_id: 'proj-p', summary: 'bad',
+        deliverables: [{ id: 'dl-b', name: 'B', requires: { depends_on: [] } }],
+        perimeter: bad,
+      }), /scopecr|perimeter/);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

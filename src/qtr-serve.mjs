@@ -30,11 +30,11 @@ import { INTAKE_CLIENT } from './qtr-dash-intake.mjs';
 import { INCEPT_CLIENT } from './qtr-dash-incept.mjs';
 import { lockerOf, declareLockerTool, decideLockerTool, individualOwner } from './qtr-locker-gov.mjs';
 import { moderationQueue } from './qtr-comments.mjs';
-import { listScopeRequests } from './qtr-scopecr.mjs';
+import { listScopeRequests, submitScopeChange, decideScopeChange } from './qtr-scopecr.mjs';
 import { spendReport, setBudget, recordSpend } from './qtr-spend.mjs';
 import { subscriptionStatus, reverifySubscription, activatePurchase, maskSerial, issueGrant } from './qtr-license.mjs';
-import { loadLicensorKeys, verifyManifest } from './qtr-scope.mjs';
-import { loadRegistry, saveRegistry } from './qtr-identity.mjs';
+import { loadLicensorKeys, verifyManifest, validateDeliverables, validateRunPolicy, ensureProjectKeys } from './qtr-scope.mjs';
+import { loadRegistry, saveRegistry, createRegistry } from './qtr-identity.mjs';
 import { readContinuity, saveIntent, checkpoint, syncBrief, nextStep, localBrief, samePath } from './qtr-continuity.mjs';
 import { DASH_CLIENT } from './qtr-dash-continuity.mjs';
 import { DASH_STYLE } from './qtr-dash-style.mjs';
@@ -1050,6 +1050,107 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
               entries,
               truncated: entries.length >= 500,
             };
+          }
+          case '/api/admin/incept': {
+            const { user } = session();
+            const g = adminGate(user, 'create-project'); if (g) return { error: g };
+            // The approval mints a signed manifest - the signer must be top.
+            if (!isTop(user)) return { error: 'owner or master access required to approve inception' };
+            // Strict request shape: unknown fields rejected, everything
+            // validated BEFORE the first write - inception is all-or-nothing
+            // in practice because nothing partial is ever written.
+            const keys = ['project_id', 'name', 'canonical_root', 'objective', 'constraints',
+              'deliverables', 'run_policy', 'perimeter', 'required_clearance'];
+            if (!body || Object.keys(body).some((k) => !keys.includes(k))) return { error: 'unexpected field in request' };
+            if (typeof body.project_id !== 'string' || !/^[a-z0-9][a-z0-9-]{1,60}$/.test(body.project_id))
+              return { error: 'a project id is lowercase letters, numbers and hyphens' };
+            if (typeof body.objective !== 'string' || !body.objective.trim())
+              return { error: 'the objective is required - every agent brief is measured against it' };
+            if (!Array.isArray(body.deliverables) || !body.deliverables.length)
+              return { error: 'at least one step is required - a plan with no steps supervises nothing' };
+            if (!body.perimeter || typeof body.perimeter !== 'object') return { error: 'the permissions perimeter is required' };
+            let validated = {};
+            try {
+              validateDeliverables(body.deliverables);
+              if (body.run_policy) validateRunPolicy(body.run_policy);
+              validated.ok = true;
+            } catch (e) { return { error: 'the plan is malformed: ' + e.message.replace(/^qtr-[a-z]+: /, '') }; }
+
+            // Enrollment sequence - identical doctrine to quick enroll:
+            // scan first, never half-enroll.
+            if (Object.hasOwn(tree.projects, body.project_id))
+              return { error: 'project ' + body.project_id + ' is already enrolled' };
+            if (typeof body.canonical_root !== 'string') return { error: 'the project folder path is required' };
+            if (!existsSync(body.canonical_root)) {
+              const cleaned = body.canonical_root.replace(/[\\/]+$/, '');
+              const parent = dirname(cleaned);
+              const base = basename(cleaned);
+              if (!base || !existsSync(parent) || !statSync(parent).isDirectory())
+                return { error: 'the project folder does not exist on this computer - inception can create it one level inside a folder that does' };
+              try { mkdirSync(join(parent, base)); } catch (e) { return { error: 'the project folder could not be created: ' + e.message }; }
+            }
+            if (!statSync(body.canonical_root).isDirectory())
+              return { error: 'the project folder path is not a folder' };
+            const folder = realpathSync(body.canonical_root);
+            const holder = Object.values(tree.projects).find((x) => samePath(x.canonical_root, folder));
+            if (holder) return { error: 'that folder is already enrolled as ' + holder.project_id };
+            const registryPath = join(folder, 'state', 'registry.json');
+            const known = existsSync(registryPath) ? loadRegistry(registryPath).project.project_id : null;
+            if (known && known !== body.project_id)
+              return { error: 'that folder is registered as ' + known + ' - use that as the Project ID' };
+            const scan = scanProjectFiles(folder, { policy: [] });
+            const proj = registerTreeProject(tree, root, {
+              project_id: body.project_id,
+              canonical_root: folder,
+              required_clearance: body.required_clearance || 'operator',
+              content_policy: [],
+            });
+            proj.name = String(body.name || '').trim().slice(0, 100) || null;
+            proj.files_manifest = scan;
+            // A wizard-born folder becomes a real project here: operational
+            // registry (skipped when the folder already carries one) and the
+            // signing keys the founding manifest is made with.
+            if (!existsSync(registryPath))
+              saveRegistry(createRegistry({ projectId: proj.project_id, name: proj.name || proj.project_id, root: folder }), registryPath);
+            ensureProjectKeys(folder, proj.project_id);
+
+            // Continuity: the objective + constraints agents resume from.
+            const constraintsText = Array.isArray(body.constraints)
+              ? body.constraints.filter((x) => typeof x === 'string' && x.trim()).join('\n') : undefined;
+            saveIntent(folder, proj.project_id, {
+              objective: body.objective.trim(),
+              ...(constraintsText ? { constraints: constraintsText } : {}),
+            });
+
+            // The manager-view brief mirrors the step list.
+            setProjectBrief(tree, root, req.headers['x-qtr-session'], {
+              project_id: proj.project_id,
+              description: body.objective.trim(),
+              deliverables: body.deliverables.map((d) => ({ id: d.id, name: d.name, requires: d.requires })),
+            });
+            saveTree(tree, root);
+
+            // The founding act: machine proposes, the approving human signs.
+            // The CR record is the transparency trail; the first approval
+            // mints the signed manifest carrying exactly this perimeter.
+            const request = submitScopeChange(tree, root, req.headers['x-qtr-session'], {
+              project_id: proj.project_id,
+              summary: 'founding inception: ' + body.objective.trim().slice(0, 200),
+              deliverables: body.deliverables,
+              run_policy: body.run_policy || { mode: 'barrier', skip: [] },
+              perimeter: {
+                allowed_tools: body.perimeter.allowed_tools || [],
+                network: body.perimeter.network === true,
+                paid: body.perimeter.paid === true,
+                never_include: body.perimeter.never_include || [],
+                extra_dirs: body.perimeter.extra_dirs || [],
+              },
+            });
+            const decision = decideScopeChange(tree, root, req.headers['x-qtr-session'], {
+              project_id: proj.project_id, request_id: request.request_id, approve: true,
+              reason: 'inception approval',
+            });
+            return { project_id: proj.project_id, request_id: request.request_id, approved: decision.request.status === 'approved' };
           }
           case '/api/admin/enroll': {
             const { user } = session();
