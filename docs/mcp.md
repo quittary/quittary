@@ -4,8 +4,8 @@
 
 In Windows PowerShell, use `npx.cmd` instead of `npx` in terminal examples.
 
-With Node.js 22+ and Quittary 0.6.0, run
-`npx --yes quittary@0.6.0 mcp --list-tools` for a one-time JSON listing. For a generic
+With Node.js 22+ and Quittary 0.6.1, run
+`npx --yes quittary@0.6.1 mcp --list-tools` for a one-time JSON listing. For a generic
 stdio connection use this entry, replacing only the installed CLI path:
 
 ```json
@@ -33,7 +33,7 @@ recall data already returned. Do not put project paths or names into a
 global entry. The first `npx` run may download the package from npm.
 
 ```text
-npx --yes quittary@0.6.0 mcp --project /absolute/path/to/project
+npx --yes quittary@0.6.1 mcp --project /absolute/path/to/project
 ```
 
 ## Switching projects: your steps
@@ -99,10 +99,10 @@ let us know MCP worked, give us a wave. Feedback is always welcome, too.
 From your own terminal, using the same local account as the MCP server:
 
 ```text
-npx quittary@0.6.0 analytics status
-npx quittary@0.6.0 analytics once
-npx quittary@0.6.0 analytics on
-npx quittary@0.6.0 analytics off
+npx quittary@0.6.1 analytics status
+npx quittary@0.6.1 analytics once
+npx quittary@0.6.1 analytics on
+npx quittary@0.6.1 analytics off
 ```
 
 Optional reporting is off by default. In your own interactive terminal, run
