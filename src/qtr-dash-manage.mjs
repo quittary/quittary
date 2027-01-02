@@ -196,17 +196,21 @@ export function wireManage() {
   };
   const dzProj = dzPair('dz-project', 'dz-project-type', 'dz-project-go');
   if (dzProj) dzProj.g.onclick = async () => {
+    const id = dzProj.s.value;
+    if (!id || dzProj.t.value !== id) { dzProj.g.disabled = true; return; }
     dzProj.g.disabled = true;
-    const r = await api('/api/admin/delete-project', { project_id: dzProj.s.value, confirm: true });
+    const r = await api('/api/admin/delete-project', { project_id: id, confirm: true });
     if (!r.error) { dzProj.t.value = ''; await load(true); }
-    report('dz-project-msg', r, !r.error, dzProj.s.value + ' removed from the workspace. Its folder is untouched.');
+    report('dz-project-msg', r, !r.error, id + ' removed from the workspace. Its folder is untouched.');
   };
   const dzUser = dzPair('dz-user', 'dz-user-type', 'dz-user-go');
   if (dzUser) dzUser.g.onclick = async () => {
+    const id = dzUser.s.value;
+    if (!id || dzUser.t.value !== id) { dzUser.g.disabled = true; return; }
     dzUser.g.disabled = true;
-    const r = await api('/api/admin/remove-user', { user_id: dzUser.s.value, confirm: true });
+    const r = await api('/api/admin/remove-user', { user_id: id, confirm: true });
     if (!r.error) { dzUser.t.value = ''; await load(true); }
-    report('dz-user-msg', r, !r.error, dzUser.s.value + ' removed. The record of their work stays on the audit trail.');
+    report('dz-user-msg', r, !r.error, id + ' removed. The record of their work stays on the audit trail.');
   };
   $('view-usage').addEventListener('click', async (e) => {
     const b = e.target.closest('button');

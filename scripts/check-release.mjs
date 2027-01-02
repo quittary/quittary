@@ -166,6 +166,15 @@ assert.ok(home.includes(`>v${release.version} <span data-shipped=`), `Launch str
 assert.ok(home.includes(`<b>v${release.version}</b>`), `Missing edition ledger entry for v${release.version}`);
 assert.ok(!home.includes('quittary-setup.bat'), 'Do not promote the unsigned Windows batch download');
 assert.ok(home.includes('href="/quittary-setup.sh"'), 'Missing optional shell installer');
+// Versioned command pins anywhere on the site must name THIS release - all of
+// them, in every file that carries them. mcp.html drifted three versions behind
+// at 0.7.3 because only the homepage pins were checked; a partial update that
+// misses one command is caught the same way.
+for (const page of ['howto.html', 'mcp.html']) {
+  const pins = [...read(assets, page).matchAll(/quittary@(0\.\d+\.\d+)/g)].map((m) => m[1]);
+  assert.ok(pins.length > 0, page + ' carries no versioned commands - structure changed?');
+  for (const pin of pins) assert.equal(pin, release.version, page + ' pins quittary@' + pin + ' instead of ' + release.version);
+}
 // Launchpad doctrine, superseding the pinned-installer doctrine: installers
 // are the external recovery vector and must be versionless - resolve the
 // latest release dynamically, never carry a numeric pin that would strand a
