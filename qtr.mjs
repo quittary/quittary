@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 // qtr.mjs - the quittary CLI. One entry point for the whole product:
 //
 //   node qtr.mjs init                      seed registry + launcher + scope
@@ -938,6 +938,27 @@ switch (cmd) {
     const brief = localBrief(ROOT, memory, registry);
     if (has('--json')) out({ memory, brief });
     else console.log(brief);
+    break;
+  }
+
+  case 'supervise': {
+    // supervise is a library primitive (docs/orchestration.md) - the CLI
+    // surface is the demo: the production control loop against a scripted
+    // worker, honestly labeled, running anywhere without a tree or keys.
+    if (!has('--demo')) {
+      console.log('usage: qtr supervise --demo');
+      console.log('');
+      console.log('supervise() is a library primitive - you bring the worker adapter');
+      console.log('and the machine acceptance check: docs/orchestration.md.');
+      console.log('The demo runs the production control loop against a scripted');
+      console.log('worker in a temp workspace - no tree, keys or setup required.');
+      break;
+    }
+    const { runDemo } = await import('./src/qtr-supervise-demo.mjs');
+    const lines = [];
+    const { result, workspace } = runDemo({ emit: (l) => { lines.push(l); console.log(l); } });
+    if (has('--json')) out({ outcome: result.outcome, attempts: result.attempts, species: result.species, sessions: result.sessions, workspace });
+    if (result.outcome !== 'closed') process.exit(1);
     break;
   }
 

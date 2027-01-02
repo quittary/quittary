@@ -38,6 +38,20 @@ tasks — honest context, not hidden generality):
   (p < 0.0001 in prior series) — so `memory` injection is built in rather than
   optional.
 
+## See it first: the demo
+
+```text
+qtr supervise --demo
+```
+
+runs the production control loop against a scripted worker in a temporary
+workspace — no tree, keys or setup required. The worker replays failure modes
+measured in real supervised sessions (the signature species: a byte-perfect
+tool call emitted as text, then a void); the classification, retry doctrine,
+budget accounting and machine acceptance are the actual shipping code path,
+and the narration says so. Artifacts — event streams, dispatch custody,
+accident archives, the deliverable — are preserved for inspection.
+
 ## Usage
 
 ```js
