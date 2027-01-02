@@ -1,10 +1,10 @@
 #!/bin/sh
-# Installs Quittary 0.6.1 into your user folder and opens the dashboard.
+# Installs Quittary 0.6.2 into your user folder and opens the dashboard.
 # No sudo, no global install. Safe to run again.
 set -eu
 
 QDIR="$HOME/.quittary"
-APP="$QDIR/app-0.6.1"
+APP="$QDIR/app-0.6.2"
 PKG="$APP/node_modules/quittary"
 WS="$QDIR/workspace"
 
@@ -42,7 +42,7 @@ portable() {
 
 installed() {
   [ -f "$PKG/qtr.mjs" ] && [ -f "$PKG/src/qtr-continuity.mjs" ] &&
-    node -e 'process.exit(require(process.argv[1]).version==="0.6.1"?0:1)' "$PKG/package.json"
+    node -e 'process.exit(require(process.argv[1]).version==="0.6.2"?0:1)' "$PKG/package.json"
 }
 
 echo
@@ -69,12 +69,12 @@ else
 fi
 
 if installed; then
-  echo "[2/3] quittary 0.6.1 is already installed"
+  echo "[2/3] quittary 0.6.2 is already installed"
 else
-  echo "[2/3] installing quittary@0.6.1"
-  npm install --prefix "$APP" --ignore-scripts --no-fund --no-audit --no-save quittary@0.6.1 ||
-    stop "quittary 0.6.1 could not be installed. Nothing older will be used."
-  installed || stop "quittary 0.6.1 could not be installed. Nothing older will be used."
+  echo "[2/3] installing quittary@0.6.2"
+  npm install --prefix "$APP" --ignore-scripts --no-fund --no-audit --no-save quittary@0.6.2 ||
+    stop "quittary 0.6.2 could not be installed. Nothing older will be used."
+  installed || stop "quittary 0.6.2 could not be installed. Nothing older will be used."
 fi
 
 if [ -e "$WS/state" ] && { [ ! -f "$WS/state/tree.json" ] || [ ! -f "$WS/state/registry.json" ]; }; then
@@ -96,7 +96,7 @@ for d in "$QDIR"/node-v*/bin; do [ -x "$d/node" ] && PATH="$d:$PATH"; done
 export PATH
 cd "$QDIR/workspace" || { echo "No workspace - run the Quittary installer first."; exit 1; }
 echo "Starting the Quittary dashboard - Ctrl+C stops it."
-QTR_ROOT="$QDIR/workspace" exec node "$QDIR/app-0.6.1/node_modules/quittary/qtr.mjs" serve --port 4173 --open --existing
+QTR_ROOT="$QDIR/workspace" exec node "$QDIR/app-0.6.2/node_modules/quittary/qtr.mjs" serve --port 4173 --open --existing
 LAUNCHER
 chmod +x "$QDIR/quittary-dashboard.sh" 2>/dev/null || true
 echo "  To come back later, run: $QDIR/quittary-dashboard.sh"
