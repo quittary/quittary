@@ -945,6 +945,65 @@ test('self-registration pendings, the owner decides, and the abuse matrix refuse
   }
 });
 
+test('restart-update: refusal matrix holds; the happy path is the live handoff', async () => {
+  const dir = project();
+  let server;
+  try {
+    const { createTree, saveTree } = await import('../src/qtr-tree.mjs');
+    const t = createTree({ adminId: 'nate', adminPassword: 'pw-1' });
+    saveTree(t, dir);
+    server = await startServer(dir, { port: 0 });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const post = (p, b, tok, extraHeaders = {}) => fetch(`${base}${p}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-qtr-session': tok || '', origin: base, ...extraHeaders },
+      body: JSON.stringify(b),
+    }).then((r) => r.json());
+    const { token } = await post('/api/auth', { user_id: 'nate', password: 'pw-1' });
+
+    // nothing installed anywhere: honest refusal
+    const none = await post('/api/admin/restart-update', { version: '9.9.9', confirm: true }, token);
+    assert.ok(none.error && none.error.includes('No installed update'), 'uninstalled version refused');
+
+    // unauthenticated and ill-formed
+    const unauth = await post('/api/admin/restart-update', { version: '9.9.9', confirm: true });
+    assert.ok(unauth.error, 'unauthenticated refused');
+    const noconfirm = await post('/api/admin/restart-update', { version: '9.9.9' }, token);
+    assert.ok(noconfirm.error && noconfirm.error.includes('Confirm'), 'unconfirmed refused');
+    const evilorigin = await post('/api/admin/restart-update', { version: '9.9.9', confirm: true }, token, { origin: 'http://evil.example.com' });
+    assert.ok(evilorigin.error, 'foreign origin refused');
+    const getreq = await fetch(`${base}/api/admin/restart-update`).then((r) => r.json()).catch(() => ({}));
+    assert.ok(getreq.error, 'GET refused');
+
+    // a record pointing at a vanished package: refused, never executed
+    writeFileSync(join(dir, 'state', 'update-launcher.json'), JSON.stringify({
+      schema: 'qtr-update-launcher/1', version: '9.9.9',
+      cli: join(dir, 'nonexistent', 'qtr.mjs'), launcher: join(dir, 'x.lnk'),
+    }));
+    const missing = await post('/api/admin/restart-update', { version: '9.9.9', confirm: true }, token);
+    assert.ok(missing.error && missing.error.includes('missing or does not match'), 'vanished package refused');
+
+    // a record whose package.json version disagrees: refused
+    mkdirSync(join(dir, 'fakepkg'), { recursive: true });
+    writeFileSync(join(dir, 'fakepkg', 'qtr.mjs'), '// not really');
+    writeFileSync(join(dir, 'fakepkg', 'package.json'), JSON.stringify({ name: 'quittary', version: '0.0.1' }));
+    writeFileSync(join(dir, 'state', 'update-launcher.json'), JSON.stringify({
+      schema: 'qtr-update-launcher/1', version: '9.9.9',
+      cli: join(dir, 'fakepkg', 'qtr.mjs'), launcher: join(dir, 'x.lnk'),
+    }));
+    const mismatched = await post('/api/admin/restart-update', { version: '9.9.9', confirm: true }, token);
+    assert.ok(mismatched.error && mismatched.error.includes('missing or does not match'), 'version-mismatched package refused');
+
+    // the record schema itself is validated, not trusted blind
+    writeFileSync(join(dir, 'state', 'update-launcher.json'), JSON.stringify({ schema: 'evil', version: '9.9.9', cli: 'C:\\Windows\\System32\\cmd.exe' }));
+    const badschema = await post('/api/admin/restart-update', { version: '9.9.9', confirm: true }, token);
+    assert.ok(badschema.error, 'foreign schema refused');
+  } finally {
+    if (server) await new Promise((r) => server.close(r));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('inception creates the project folder for idea-only seeds, one level deep only', async () => {
   const dir = project();
   let server;

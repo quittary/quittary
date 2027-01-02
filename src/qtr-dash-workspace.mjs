@@ -682,13 +682,52 @@ export async function installUpdate(version) {
       return;
     }
     button.hidden = true;
-    result.textContent = 'Installed ' + version + '. Save drafts and stop this dashboard. ' + (r.launcher.endsWith('.lnk') ? 'Open the new Quittary shortcut on your desktop: ' : 'Open your new launcher: ');
-    const path = document.createElement('code'); path.textContent = r.launcher; result.append(path);
-    const copy = document.createElement('button'); copy.type = 'button'; copy.textContent = 'Copy launcher path';
-    copy.onclick = async () => { try { await navigator.clipboard.writeText(r.launcher); copy.textContent = 'Copied'; } catch { copy.textContent = 'Select the path above to copy it'; } };
-    result.append(copy, document.createElement('br'), 'Backup: ' + r.backup + '. Keep your old launcher for rollback.');
+    result.textContent = 'Installed ' + version + '. ';
+    const restart = document.createElement('button');
+    restart.type = 'button'; restart.className = 'btn gold'; restart.textContent = 'Restart into ' + version + ' now';
+    restart.onclick = () => restartUpdate(version, restart);
+    result.append(restart);
+    const manual = document.createElement('span');
+    manual.className = 'msg'; manual.style.display = 'block'; manual.style.marginTop = '8px';
+    manual.textContent = 'Or do it by hand: save drafts, stop this dashboard, then open ' + r.launcher + ' - backup at ' + r.backup + '. Keep your old launcher for rollback.';
+    result.append(manual);
   } catch { result.textContent = 'Could not confirm installation. Keep your original launcher.'; }
   finally { button.disabled = check.disabled = false; }
+}
+
+export async function restartUpdate(version, button) {
+  button.disabled = true;
+  button.textContent = 'Restarting...';
+  const r = await api('/api/admin/restart-update', { version, confirm: true });
+  if (!r || r.error) {
+    button.disabled = false;
+    button.textContent = 'Restart into ' + version + ' now';
+    button.insertAdjacentText('afterend', ' ' + (r?.error || 'The restart could not be confirmed - use the manual path.'));
+    return;
+  }
+  // The old server exits within a second; the new one takes the port as soon
+  // as it frees. Poll the probe endpoint: unreachable while the handoff is in
+  // flight, then the NEW version answers and this tab reloads into it.
+  const note = document.createElement('p');
+  note.className = 'msg';
+  note.textContent = 'The dashboard is restarting into ' + version + ' - this tab refreshes itself when the new version answers. Nothing here closes your work: drafts are workspace files, not session state.';
+  button.replaceWith(note);
+  const deadline = Date.now() + 45000;
+  let sawDown = false;
+  const poll = async () => {
+    try {
+      const who = await fetch('/api/who', { cache: 'no-store' }).then((x) => x.json());
+      if (who && who.quittary === true && who.version === version) { location.reload(); return; }
+      if (who && who.quittary === true) { /* old version still answering */
+      } else sawDown = true;
+    } catch { sawDown = true; }
+    if (Date.now() > deadline) {
+      note.textContent = 'The new version has not answered yet. It may still be starting - refresh this page in a few seconds, or open the new launcher manually.';
+      return;
+    }
+    setTimeout(poll, sawDown ? 600 : 900);
+  };
+  setTimeout(poll, 1200);
 }
 
 export function onClick(event) {
@@ -976,5 +1015,5 @@ export function boot() {
 export const WORKSPACE_CLIENT = [
   $, esc, paint, clean, request, api, dlFile, signout, humanize, ago, isOwner, isManager, projectList, title, touched, byRecent,
   closedProject, cardReasons, boardGroups, projectProgress, projectCard, progressSummary, boardHtml, heroHtml, alertHtml, renderHome, matches, renderProjects, renderActivity, renderShell, render, showMenu,
-  showManage, clearOpenStatus, startOpenStatus, go, addProject, slugFrom, load, showSignin, login, onClick, tryExample, onKey, submitProject, scanFolder, toggleBrowse, browseNav, wireFeedback, boot, checkVersion, installUpdate,
+  showManage, clearOpenStatus, startOpenStatus, go, addProject, slugFrom, load, showSignin, login, onClick, tryExample, onKey, submitProject, scanFolder, toggleBrowse, browseNav, wireFeedback, boot, checkVersion, installUpdate, restartUpdate,
 ].map(String).join('\n');
