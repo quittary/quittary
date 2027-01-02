@@ -402,3 +402,21 @@ test('dashboard machine sections: staleness warns, superseded diagnosis hides, c
 test('DASH_CLIENT inlines the machine-sections renderer (page dependency)', () => {
   assert.match(DASH_CLIENT, /function machineSectionsHtml/, 'machineSectionsHtml must be inlined or continuitySummary breaks in the page');
 });
+
+test('BOM-prefixed continuity.json loads - Windows editors must not brick the tree', () => {
+  // Regression: a UTF-8 BOM in state/continuity.json made every continuity
+  // command fail with "Unexpected token". Shell redirects and editors write
+  // BOMs routinely; the loader must tolerate them.
+  const root = mkdtempSync(join(tmpdir(), 'qtr-bom-'));
+  try {
+    const id = 'orchestrator';
+    createRegistry({ projectId: id, name: 'Orchestrator', root });
+    saveIntent(root, id, { objective: 'survive Windows', constraints: '' });
+    const p = join(root, 'state', 'continuity.json');
+    const bommed = [239, 187, 191];
+    const body = Array.from(readFileSync(p));
+    writeFileSync(p, Buffer.from([...bommed, ...body]));
+    const memory = readContinuity(root, id);
+    assert.equal(memory.objective, 'survive Windows', 'BOM-prefixed file must load');
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

@@ -188,7 +188,9 @@ export function samePath(a, b) {
 
 function readJson(path, label) {
   try {
-    return JSON.parse(readFileSync(path, 'utf8'));
+    // BOM-tolerant: Windows editors and shell redirects routinely write UTF-8
+    // BOMs, and a state file that fails to load is a tree that bricked itself
+    return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
   } catch (e) {
     fail(`cannot load ${label} at ${path}: ${e.message}`);
   }
