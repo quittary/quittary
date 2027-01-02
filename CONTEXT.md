@@ -10,7 +10,7 @@ This file is public-safe by deliberate design: the repository is public,
 so it carries product scope only — no internal machine topology, personal
 details, or local paths. Internal annex material lives outside the repo.
 
-Last updated: 2027-01-02, after the verified-work merge.
+Last updated: 2027-01-02, after the launchpad update-channel repair.
 
 ---
 
@@ -123,17 +123,25 @@ program-level needs land in this list when they become product work.
 Agents with owner-machine access can be pointed at the register for the
 full picture; it is not in this repo by design (see the public-hygiene rule).
 
-1. **Update-flow stranding** — the probe-reuse trap: update detection can
-   strand users on the old version. Needs the deep fix, not copy tweaks.
-2. **Seed-evidence → structure pane prominence** — evidence gathered at
+1. **Seed-evidence → structure pane prominence** — evidence gathered at
    inception should surface prominently in the project structure pane.
-3. **Dashboard branding match** — dashboard visual identity should match
+2. **Dashboard branding match** — dashboard visual identity should match
    the quittary.com site.
-4. **Traveler encryption posture for verification sections** — the known
+3. **Traveler encryption posture for verification sections** — the known
    residual exposure: raw bundles carry verification tests as plaintext.
    The delivery-key machinery exists; integration is deliberately deferred.
    See docs/verified-work.md's residual-exposure analysis.
-5. **Test-harness parallelism flake hardening.**
+4. **Test-harness parallelism flake hardening.**
+
+## 7a. The update channel, repaired (2027-01-02)
+
+The stranding species is dead at the architecture level. One resolver
+(`src/assets/quittary-launch.mjs` — the stable interface, forward-only)
+scans every install layout and launches the newest valid package; exactly
+one constant `Quittary.lnk` points at it forever; every canonical-workspace
+serve self-heals both; the setup installer is versionless and is the
+external recovery vector for anyone the channel itself cannot reach.
+Details and honest residuals: docs/launchpad.md.
 
 ## 8. How work happens here
 

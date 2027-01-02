@@ -1,10 +1,11 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { constants, existsSync, readFileSync } from 'node:fs';
-import { mkdir, mkdtemp, lstat, readFile, readdir, writeFile, realpath, rm, copyFile } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdir, mkdtemp, lstat, readFile, readdir, writeFile, realpath, rm } from 'node:fs/promises';
 import { homedir, devNull } from 'node:os';
-import { basename, dirname, join, relative, isAbsolute, sep, resolve } from 'node:path';
+import { dirname, join, relative, isAbsolute, sep, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { ensureLaunchpad } from './qtr-launchpad.mjs';
 
 const run = promisify(execFile);
 const current = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -93,63 +94,6 @@ async function installPackage(dir, tarball) {
   return join(dir,'node_modules','quittary');
 }
 
-async function launcher(dir, root, port, cli, desktop, authorize) {
-  const args = ['serve','--existing','--open','--port', String(port)];
-  if (process.platform === 'win32') {
-    const system = process.env.SystemRoot;
-    const powershell = join(system,'System32/WindowsPowerShell/v1.0/powershell.exe');
-    const options = {
-      cwd: dir,
-      windowsHide: true,
-      timeout: 15000,
-      env: {
-        SystemRoot: system,
-        windir: system,
-        USERPROFILE: homedir(),
-        PSModulePath: join(system,'System32/WindowsPowerShell/v1.0/Modules'),
-      },
-    };
-    const findDesktop = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Environment]::GetFolderPath('DesktopDirectory')";
-    const target = desktop
-      ?? (await run(powershell,['-NoProfile','-NonInteractive','-Command',findDesktop],options)).stdout.trim();
-    check(isAbsolute(target) && (await lstat(target)).isDirectory() && !inside(root,await realpath(target)));
-    const path = join(target, 'Quittary ' + basename(dir) + '.lnk');
-    const temp = join(dir,'Open Quittary.lnk');
-    // The brand mark travels inside the package: the shortcut carries it the
-    // same way the first-run installer's does, so an update does not strip the
-    // identity off the desktop. Best-effort - a missing asset never blocks a launcher.
-    let iconArgs = [];
-    try {
-      const iconSource = join(cli, '..', 'src', 'assets', 'quittary.ico');
-      const iconTarget = join(dir, 'quittary.ico');
-      await copyFile(iconSource, iconTarget);
-      check((await lstat(iconTarget)).isFile());
-      iconArgs = ['$link.IconLocation = $env:Q_ICON'];
-    } catch { iconArgs = []; }
-    // Only constant PowerShell source; never interpolate local paths into script text.
-    const command = [
-      "$ErrorActionPreference = 'Stop'",
-      "$shell = New-Object -ComObject WScript.Shell",
-      '$link = $shell.CreateShortcut($env:Q_LINK)',
-      '$link.TargetPath = $env:Q_NODE',
-      '$link.Arguments = $env:Q_ARGS',
-      '$link.WorkingDirectory = $env:Q_WORK',
-      ...iconArgs,
-      '$link.Save()',
-    ].join('; ');
-    const env = {...options.env, Q_LINK:temp, Q_NODE:process.execPath, Q_ARGS:'"'+cli+'" '+args.join(' '), Q_WORK:root, Q_ICON:join(dir,'quittary.ico')};
-    await run(powershell,['-NoProfile','-NonInteractive','-Command',command],{...options, env});
-    check((await lstat(temp)).isFile());
-    // The visible shortcut is the last step, and never replaces an existing one.
-    authorize();
-    await copyFile(temp,path,constants.COPYFILE_EXCL);
-    return path;
-  }
-  const path = join(dir, process.platform === 'darwin' ? 'Open Quittary.command' : 'Open Quittary.sh');
-  const quote = s => "'" + s.replaceAll("'", "'\\''") + "'";
-  await writeFile(path, '#!/bin/sh\nset -eu\ncd '+quote(root)+'\nexec '+[process.execPath,cli,...args].map(quote).join(' ')+'\n',{flag:'wx',mode:0o700});
-  return path;
-}
 
 export function createInstaller({ home = homedir(), get = download, unpack = installPackage, desktop = null } = {}) {
   let busy = false;
@@ -182,10 +126,26 @@ export function createInstaller({ home = homedir(), get = download, unpack = ins
       check(!inside(workspace,saved));
       await backup(workspace,saved);
       authorize();
-      // A custom home (tests) must never reach the personal desktop.
+      // The launchpad is the launch answer now: one constant `Quittary.lnk`
+      // at the version-agnostic resolver, created or repaired at every
+      // install - instead of a per-update versioned shortcut that pinned the
+      // user's habit-click to whatever they first launched. A custom home
+      // (tests) must never reach the personal desktop or start menu: both
+      // redirect into the throwaway install dir. Launchpad failure must not
+      // strand an otherwise-verified install - it is repair machinery, and
+      // the next serve start runs it again.
       const cli = join(pkg,'qtr.mjs');
-      const path = await launcher(dir,workspace,port,cli,desktop ?? (home === homedir() ? null : dir),authorize);
-      return {version, launcher:path, backup:saved, cli};
+      const custom = home !== homedir();
+      let pad = null;
+      try {
+        pad = await ensureLaunchpad({
+          home: join(home, '.quittary'),
+          workspace,
+          desktop: desktop ?? (custom ? dir : null),
+          startMenu: custom ? dir : null,
+        });
+      } catch { /* the launchpad self-heals at the next opportunity */ }
+      return {version, launcher:pad?.resolver?.target ?? null, backup:saved, cli, launchpad:pad};
     } catch (err) {
       if (dir) await rm(dir,{recursive:true,force:true}).catch(()=>{});
       throw err;
