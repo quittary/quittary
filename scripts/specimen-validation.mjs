@@ -13,7 +13,11 @@ import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { classifySession } from '../src/qtr-orchestrate.mjs';
 
-const LAB = 'C:\\Projects\\AI-Team-Lab\\print-queue\\Idea trial - 6ktpm5\\Core 04 Lab\\state';
+const LAB = process.argv[2] || process.env.CORE04_LAB_STATE;
+if (!LAB) {
+  console.error('usage: node scripts/specimen-validation.mjs <lab-state-dir>  (or set CORE04_LAB_STATE)');
+  process.exit(2);
+}
 const TOOL_NAMES = ['core04verify_claim_delivery', 'core04verify_write_file', 'core04verify_read_file', 'core04verify_run_tests', 'core04verify_digest_file'];
 const EVIDENCE = ['write_file', 'run_tests', 'digest_file', 'claim_delivery'];
 const SERIES = ['series-package-1', 'series-actionfb-1', 'series-exactref-1', 'series-package-2'];
