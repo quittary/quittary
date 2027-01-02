@@ -29,7 +29,7 @@ product is the receipt your deliverable carries.
 
 Current published state: **v0.6.2 on npm**, site at quittary.com (landing
 `/travelers`, API/checkout on quittary.dev), this repo is the product.
-Commercial model is settled law (DECISIONS.md): local use free, Pro for
+Commercial model is settled law (recorded in the owner-local DECISIONS.md): local use free, Pro for
 licensed client deliveries, contractual not metered.
 
 ## 2. The doctrine — how evidence works here
@@ -45,8 +45,8 @@ These are not slogans; they decide disputes:
   machines (JSON files), never hand-typed prose.
 - **Verify the verifier.** Test infrastructure is attack surface. Sentinels
   detect fixture corruption; verification material is custody, not content.
-- **Decisions are recorded once and not re-litigated.** DECISIONS.md is
-  settled law; re-opening requires explicit reason.
+- **Decisions are recorded once and not re-litigated.** The decisions register is
+  owner-local and not re-litigated without explicit reason.
 - **Isolation is lexical.** `tests/isolation.test.mjs` scans src/ for
   vendor couplings and sibling-project references. The product is
   vendor-neutral infrastructure — no inference provider names, no machine

@@ -295,9 +295,7 @@ state/  live project state (registry, events, launcher, scope, audit,
         keys/) - keys never leave this directory, and it is gitignored
 tests/  node:test suites, synthetic fixtures only
 scripts/ init-state, demo-loop
-docs/   design specs + live-testing runbook
-research/ competitive landscape dossier
-reviews/ Gemini checkpoint packets + verdicts
+docs/   design specs
 metrics/ append-only experiment ledger
 ```
 

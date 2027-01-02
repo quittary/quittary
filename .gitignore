@@ -21,3 +21,16 @@ node_modules/
 
 .wrangler/
 deposit-*.pdf
+
+# Internal program documents - local-only by owner ruling 2027-01-02.
+# The repo is public; these carry machine topology, experiment governance,
+# business strategy and review material that stays on the owner's machines.
+# Files remain on disk untracked; do not re-add.
+CHARTER.md
+DECISIONS.md
+EXPERIMENT.md
+WORK-ORDER.md
+docs/live-testing.md
+docs/project-iron-giant.md
+reviews/
+research/
