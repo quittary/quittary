@@ -277,6 +277,17 @@ legend{padding:0;font:400 19px var(--display)}
 .dep-row select{width:auto;min-width:170px}
 .checkrow{display:flex;align-items:center;gap:8px;margin-top:12px}
 .checkrow input{width:auto}
+.mapsummary{font-size:14px;margin:4px 0 14px;color:var(--dim)}
+.maplayer{margin-top:14px}
+.maplayer h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 6px}
+.maplane{display:flex;gap:10px;flex-wrap:wrap;border-left:3px solid var(--accent);padding-left:12px}
+.mapstep{border:1px solid var(--edge);border-radius:10px;padding:8px 12px;background:var(--paper);min-width:180px;max-width:320px}
+.mapstep.unproven{border-style:dashed}
+.depnote{display:block;font-size:12px;margin-top:4px}
+.depnote.hard{color:var(--fg);font-weight:600}
+.depnote.hard::before{content:"\25A0  ";color:var(--accent)}
+.depnote.soft{color:var(--dim)}
+.depnote.soft::before{content:"\25A1  ";color:var(--dim)}
 @media(forced-colors:active){input[type=checkbox]{appearance:auto}input[type=checkbox]::after{display:none}.navbtn[aria-current=page]{border:1px solid}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 `;

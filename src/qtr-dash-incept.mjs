@@ -46,7 +46,13 @@ export function inceptView() {
 <div id="i-steps"></div>
 <div class="row"><button type="button" class="btn small dark" id="i-add-step">Add a step</button><button type="button" class="btn gold" id="i-structure-next">See the map</button><span id="i-structure-msg" class="msg" role="status"></span></div>
 </div></section>
-<section class="ipane" id="ipane-3" hidden><div class="card"><h2>Map</h2><p class="msg">Pane under construction in this build.</p></div></section>
+<section class="ipane" id="ipane-3" hidden>
+<div class="card"><h2>The map of the work</h2>
+<p class="lead">This is what the structure means: what can start now, what waits, and how deep the chain runs. It updates live as you edit - and after approval, this same map becomes the supervision surface the project is run from.</p>
+<div id="i-map-summary" class="mapsummary" role="status"></div>
+<div id="i-map"></div>
+<div class="row"><button type="button" class="btn small" id="i-map-back">Back to structure</button><button type="button" class="btn gold" id="i-map-next">Continue to permissions</button></div>
+</div></section>
 <section class="ipane" id="ipane-4" hidden><div class="card"><h2>Permissions</h2><p class="msg">Pane under construction in this build.</p></div></section>
 <section class="ipane" id="ipane-5" hidden><div class="card"><h2>Approval</h2><p class="msg">Pane under construction in this build.</p></div></section>`;
 }
@@ -269,7 +275,66 @@ export function inceptStructureNext() {
 }
 
 export function inceptRenderMap() {
-  // Slice A3 replaces this with the live layered DAG rendering.
+  const st = inceptState();
+  const wrap = document.getElementById('i-map');
+  const summary = document.getElementById('i-map-summary');
+  if (!st.steps.length) { wrap.innerHTML = '<p class="msg">No steps yet - the map is empty.</p>'; summary.textContent = ''; return; }
+
+  // Layer depth: 0 for independent steps, else one past the deepest hard
+  // dependency. Soft deps order within a layer but never deepen the chain.
+  // Deps only reference earlier steps, so acyclic by construction; the cap
+  // is defensive against hand-edited state.
+  const depth = new Map();
+  st.steps.forEach((s, i) => {
+    // deps only reference earlier steps, so their depths are already computed
+    let best = 0;
+    for (const dep of s.deps) {
+      if (dep.strength !== 'hard') continue;
+      const idx = st.steps.findIndex((x) => x.id === dep.id);
+      if (idx !== -1) best = Math.max(best, (depth.get(idx) || 0) + 1);
+    }
+    depth.set(i, best);
+  });
+  const maxDepth = Math.max(0, ...depth.values());
+  const layers = [];
+  for (let d = 0; d <= maxDepth; d++) layers.push([]);
+  st.steps.forEach((s, i) => layers[depth.get(i)].push({ s, i }));
+
+  const hardCount = st.steps.reduce((n, s) => n + s.deps.filter((d) => d.strength === 'hard').length, 0);
+  const softCount = st.steps.reduce((n, s) => n + s.deps.filter((d) => d.strength === 'soft').length, 0);
+  const unproven = st.steps.filter((s) => !s.acceptance.trim()).length;
+  summary.textContent = st.steps.length + ' step' + (st.steps.length === 1 ? '' : 's')
+    + (hardCount ? ', ' + hardCount + ' hard dependenc' + (hardCount === 1 ? 'y' : 'ies') : '')
+    + (softCount ? ', ' + softCount + ' soft' : '')
+    + (maxDepth ? ', chain ' + (maxDepth + 1) + ' deep' : ', everything can start at once')
+    + (unproven ? ' - ' + unproven + ' step' + (unproven === 1 ? '' : 's') + ' without proof of completion' : '');
+
+  const layerNames = ['Can start immediately', 'Unlocked next', 'Deeper in the chain', 'Further down', 'Near the end'];
+  wrap.innerHTML = layers.map((layer, d) => {
+    if (!layer.length) return '';
+    const label = d === 0 ? layerNames[0] : (layerNames[Math.min(d, layerNames.length - 1)] + (d > 1 ? ' (depth ' + d + ')' : ''));
+    const cards = layer.map(({ s, i }) => {
+      const reqs = s.deps.filter((x) => x.strength === 'hard').map((x) => {
+        const dep = st.steps.find((y) => y.id === x.id);
+        return esc((dep && dep.name) || x.id);
+      });
+      const prefs = s.deps.filter((x) => x.strength === 'soft').map((x) => {
+        const dep = st.steps.find((y) => y.id === x.id);
+        return esc((dep && dep.name) || x.id);
+      });
+      return '<div class="mapstep' + (s.acceptance.trim() ? '' : ' unproven') + '">'
+        + '<b>' + esc(s.name || s.id) + '</b>'
+        + '<span class="msg" style="display:block">' + (s.who === 'agent' ? 'agent' : s.who === 'human' ? 'you' : 'joint') + (s.acceptance.trim() ? ' - done when: ' + esc(s.acceptance) : ' - no proof of completion yet') + '</span>'
+        + (reqs.length ? '<span class="depnote hard">requires: ' + reqs.join(', ') + '</span>' : '')
+        + (prefs.length ? '<span class="depnote soft">prefers after: ' + prefs.join(', ') + '</span>' : '')
+        + '</div>';
+    }).join('');
+    return '<div class="maplayer"><h3>' + label + '</h3><div class="maplane">' + cards + '</div></div>';
+  }).join('');
+}
+
+export function inceptRenderPerimeter() {
+  // Slice A4 replaces this with the permissions pane logic.
 }
 
 export function wireIncept() {
@@ -280,8 +345,10 @@ export function wireIncept() {
   document.getElementById('i-quicklink').onclick = () => go('add');
   document.getElementById('i-add-step').onclick = inceptAddStep;
   document.getElementById('i-structure-next').onclick = inceptStructureNext;
+  document.getElementById('i-map-back').onclick = () => { inceptRenderStructure(); inceptGo(2); };
+  document.getElementById('i-map-next').onclick = () => { inceptRenderPerimeter(); inceptGo(4); };
   document.getElementById('i-add-constraint').onclick = () => { inceptState().constraints.push(''); inceptRenderStructure(); const inps = document.querySelectorAll('[data-con]'); if (inps.length) inps[inps.length - 1].focus(); };
 }
 
-export const INCEPT_CLIENT = [inceptState, inceptGo, inceptSeedCollect, inceptScanFolder, inceptSeedNext, inceptRenderStructure, inceptSlug, inceptListParse, inceptAddStep, inceptStructureNext, inceptRenderMap, wireIncept]
+export const INCEPT_CLIENT = [inceptState, inceptGo, inceptSeedCollect, inceptScanFolder, inceptSeedNext, inceptRenderStructure, inceptSlug, inceptListParse, inceptAddStep, inceptStructureNext, inceptRenderMap, inceptRenderPerimeter, wireIncept]
   .map(String).join('\n');
