@@ -22,7 +22,7 @@ import {
   registerSelfUser, decidePendingUser, treeAudit,
   isTop, isAdminFor, canDo, roster,
   setProjectBrief, markDeliverable, grantMaster, MASTER_WARNING, setLifecycle,
-  setClearance, deleteProject,
+  setClearance, deleteProject, removeUser,
 } from './qtr-tree.mjs';
 import { pinSignerKey, exportBundle, scanForSecrets, importBundleText } from './qtr-bundle.mjs';
 import { lockTraveler } from './qtr-travel-lock.mjs';
@@ -1116,6 +1116,19 @@ if (candidates.length >= 1) record = { version: body.version, cli: candidates.so
             if (body.confirm !== true) return { error: 'Confirm the removal.' };
             return deleteProject(tree, root, req.headers['x-qtr-session'], { project_id: body.project_id });
           }
+          case '/api/admin/remove-user': {
+            // Removal is a status change, never an erasure: the account record
+            // stays - marked removed, with who did it and when - because the
+            // audit trail must keep attesting what that actor did while active.
+            // removeUser itself refuses the owner and anyone at or above the
+            // actor's own clearance, and audits the act signed.
+            if (!body || Object.keys(body).some((k) => !['user_id', 'confirm'].includes(k))) return { error: 'unexpected field in request' };
+            if (typeof body.user_id !== 'string' || !tree.users[body.user_id]) return { error: 'unknown user' };
+            if (body.confirm !== true) return { error: 'Confirm the removal.' };
+            const { user } = session();
+            const g = adminGate(user, 'remove-users'); if (g) return { error: g };
+            return removeUser(tree, root, req.headers['x-qtr-session'], { user_id: body.user_id });
+          }
           case '/api/admin/locker-declare': {
             const t = declareLockerTool(tree, root, req.headers['x-qtr-session'], {
               tool_id: body.tool_id, capability: body.capability, note: body.note || '', org: body.org === true });
@@ -1635,7 +1648,27 @@ if (candidates.length >= 1) record = { version: body.version, cli: candidates.so
     }
     if (url.pathname === '/') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      res.end(localRecovery ? HTML.replace('id="forgot" hidden', 'id="forgot"') : HTML);
+      let themed = localRecovery ? HTML.replace('id="forgot" hidden', 'id="forgot"') : HTML;
+    // Display preferences ride cookies precisely so this can happen: the theme
+    // is rendered into the very first paint, with no client-side flash. The
+    // values are restricted to the exact shapes the css understands - anything
+    // else is dropped on the floor.
+    const cookieHeader = req.headers.cookie || '';
+    const ctheme = (cookieHeader.match(/(?:^|;\s*)qtr-theme=(dark|light)(?:;|$)/) || [])[1];
+    const ccb = /(?:^|;\s*)qtr-cb=1(?:;|$)/.test(cookieHeader);
+    // Every legal html tag is a compile-time constant, chosen by lookup rather
+    // than assembled from pieces: there is no string here for user input to
+    // flow into, however carefully validated the pieces were.
+    const HTML_TAGS = {
+      dark: '<html lang="en" data-theme="dark">',
+      light: '<html lang="en" data-theme="light">',
+      'dark-cb': '<html lang="en" data-theme="dark" data-cb>',
+      'light-cb': '<html lang="en" data-theme="light" data-cb>',
+      cb: '<html lang="en" data-cb>',
+    };
+    const tagKey = (ctheme || '') + (ccb ? (ctheme ? '-cb' : 'cb') : '');
+    if (HTML_TAGS[tagKey]) themed = themed.replace('<html lang="en">', HTML_TAGS[tagKey]);
+    res.end(themed);
     } else if (url.pathname === '/favicon.svg' || url.pathname === '/favicon.ico') {
       // The brand mark, shipped inside the package - the tab is part of the product.
       const svg = url.pathname === '/favicon.svg';

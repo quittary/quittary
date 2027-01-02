@@ -104,7 +104,33 @@ export function renderManage(s, force) {
     + (p.checked_out_by ? '<span class="chip warn">Checked out by ' + esc(p.checked_out_by) + '</span>'
       : p.require_2fa ? '<button type="button" class="btn small" data-open="' + esc(p.project_id) + '">Open to check out</button>'
         : '<button type="button" class="btn small" data-co="' + esc(p.project_id) + '">Check out</button>')
-    + (['master', 'owner'].includes(s.viewer_clearance) ? '<button type="button" class="btn small" data-projdel="' + esc(p.project_id) + '" title="Remove this project from the workspace. The folder on disk is never touched.">Remove</button>' : '') + '</div>').join('') || '<p class="msg">No projects enrolled.</p>', force);
+    + '</div>').join('') || '<p class="msg">No projects enrolled.</p>', force);
+
+  // Danger-zone selects: repopulate only when the underlying set changes, so a
+  // half-typed confirmation is never clobbered by an unrelated re-render.
+  const dzp = $('dz-project'), dzu = $('dz-user');
+  if (dzp) {
+    const ids = s.tree.projects.map((p) => p.project_id);
+    if (dzp.dataset.set !== ids.join(' ')) {
+      const prev = dzp.value;
+      dzp.innerHTML = ids.map((id) => '<option>' + esc(id) + '</option>').join('');
+      dzp.value = ids.includes(prev) ? prev : (ids[0] || '');
+      dzp.dataset.set = ids.join(' ');
+      $('dz-project-type').value = '';
+      $('dz-project-go').disabled = true;
+    }
+  }
+  if (dzu) {
+    const removable = s.tree.users.filter((u) => u.user_id !== s.tree.admin_id && u.status !== 'removed').map((u) => u.user_id);
+    if (dzu.dataset.set !== removable.join(' ')) {
+      const prev = dzu.value;
+      dzu.innerHTML = removable.map((id) => '<option>' + esc(id) + '</option>').join('');
+      dzu.value = removable.includes(prev) ? prev : (removable[0] || '');
+      dzu.dataset.set = removable.join(' ');
+      $('dz-user-type').value = '';
+      $('dz-user-go').disabled = true;
+    }
+  }
 }
 
 export function portfolioReport() {
@@ -158,6 +184,30 @@ export function wireManage() {
   };
   wireActivation(report);
   wireReport();
+
+  // Danger zone: the go-button stays disabled until the typed text exactly
+  // matches the selection - friction you cannot click through by accident.
+  const dzPair = (sel, type, go) => {
+    const s2 = $(sel), t = $(type), g = $(go);
+    if (!s2 || !t || !g) return null;
+    const sync = () => { g.disabled = !s2.value || t.value !== s2.value; };
+    s2.onchange = sync; t.oninput = sync;
+    return { s: s2, t, g };
+  };
+  const dzProj = dzPair('dz-project', 'dz-project-type', 'dz-project-go');
+  if (dzProj) dzProj.g.onclick = async () => {
+    dzProj.g.disabled = true;
+    const r = await api('/api/admin/delete-project', { project_id: dzProj.s.value, confirm: true });
+    if (!r.error) { dzProj.t.value = ''; await load(true); }
+    report('dz-project-msg', r, !r.error, dzProj.s.value + ' removed from the workspace. Its folder is untouched.');
+  };
+  const dzUser = dzPair('dz-user', 'dz-user-type', 'dz-user-go');
+  if (dzUser) dzUser.g.onclick = async () => {
+    dzUser.g.disabled = true;
+    const r = await api('/api/admin/remove-user', { user_id: dzUser.s.value, confirm: true });
+    if (!r.error) { dzUser.t.value = ''; await load(true); }
+    report('dz-user-msg', r, !r.error, dzUser.s.value + ' removed. The record of their work stays on the audit trail.');
+  };
   $('view-usage').addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -221,11 +271,6 @@ export function wireManage() {
       const r = await api('/api/admin/set-clearance', { user_id: d.setclear, clearance });
       if (!r.error) await load(true);
       report('admmsg', r, !r.error, d.setclear + ' is now ' + clearance + '. The change applies immediately, sessions included.');
-    } else if (d.projdel) {
-      if (!window.confirm('Remove ' + d.projdel + ' from this workspace?\n\nThe folder on disk is never touched. Assignments end, live checkouts and tool grants are revoked, and the signed audit chain keeps a record that this happened.')) return;
-      const r = await api('/api/admin/delete-project', { project_id: d.projdel, confirm: true });
-      if (!r.error) await load(true);
-      report('admmsg', r, !r.error, d.projdel + ' removed from the workspace. Its folder is untouched.');
     } else if (d.lock) {
       const r = await api('/api/admin/lock-user', { user_id: d.lock, locked: d.locked === 'true' });
       report('admmsg', r, !r.error, d.lock + (d.locked === 'true' ? ' locked.' : ' unlocked.'));
