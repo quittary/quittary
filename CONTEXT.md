@@ -116,6 +116,13 @@ re-run before believing a failure.
 
 ## 7. Active backlog
 
+**Layering:** a program-level register exists owner-local (end goals,
+evidence-derived needs, feature ideas — the measurement program this
+product grew out of). What follows here is the product-facing subset;
+program-level needs land in this list when they become product work.
+Agents with owner-machine access can be pointed at the register for the
+full picture; it is not in this repo by design (see the public-hygiene rule).
+
 1. **Update-flow stranding** — the probe-reuse trap: update detection can
    strand users on the old version. Needs the deep fix, not copy tweaks.
 2. **Seed-evidence → structure pane prominence** — evidence gathered at
