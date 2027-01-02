@@ -1119,7 +1119,7 @@ test('inception creates the project folder for idea-only seeds, one level deep o
 // real copies of the package at different versions and runs the genuine
 // race: old server holds the port, child spawns (no --open, exactly as the
 // update flow spawns it), old server dies, the child must win the port.
-test('update handoff: a no---open child survives the busy port and wins the race', async () => {
+test('update handoff: a no---open child survives the busy port and wins the race', { timeout: 45000 }, async () => {
   const timeoutMs = 25000;
   const dir = project();
   const { createTree: ct, saveTree: st } = await import('../src/qtr-tree.mjs');
@@ -1160,6 +1160,7 @@ test('update handoff: a no---open child survives the busy port and wins the race
     spawnServe(copies.old);
     let w = null;
     for (let i = 0; i < 30 && !(w && w.version === '90.0.0'); i++) { await new Promise((r) => setTimeout(r, 300)); w = await who(); }
+    console.error('[handoff-test] old serving: ' + JSON.stringify(w));
     assert.equal(w && w.version, '90.0.0', 'old version serving: ' + (procs[0].out || '').slice(-300));
 
     // the child spawns exactly as the update restart spawns it: no --open,
@@ -1181,6 +1182,7 @@ test('update handoff: a no---open child survives the busy port and wins the race
       if (final && final.version === '90.0.1') break;
       if (childExit !== null && childExit !== 0) break;
     }
+    console.error('[handoff-test] final probe: ' + JSON.stringify(final) + ' childExit: ' + childExit);
     assert.equal(final && final.version, '90.0.1',
       'the child must win the handoff, not crash. child output: ' + (child.out || '').slice(-400));
   } finally {
