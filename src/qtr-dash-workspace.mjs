@@ -7,6 +7,7 @@
 
 import { readFileSync } from 'node:fs';
 import { intakePanel } from './qtr-dash-intake.mjs';
+import { inceptView } from './qtr-dash-incept.mjs';
 import { SECURITY_HTML } from './qtr-dash-security.mjs';
 
 const icon = (paths) => `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">${paths}</svg>`;
@@ -177,6 +178,7 @@ ${view('add', `${head('Enroll a local folder', 'Add project')}
 ${intakePanel('new')}
 <form class="card" id="scanform"><h2>Not sure where it is?</h2><label for="dpath">Folder to scan for projects</label><div class="row" style="margin-top:0"><input id="dpath" required placeholder="C:\\Projects" style="flex:1;min-width:200px"><button type="button" class="btn small" id="d-browse">Browse…</button></div><div class="picker" id="pick-dpath" hidden><div class="pickbar"><button type="button" class="btn small pick-up">Up</button><span class="pickpath" role="status"></span></div><div class="pick-list"></div><div class="pickact"><button type="button" class="btn small gold pick-select">Use this folder</button><button type="button" class="link pick-cancel">Cancel</button></div></div>
 <div class="row"><button type="submit" class="btn">Scan folder</button></div><div id="dresults"></div></form>`)}
+${view('incept', inceptView())}
 <section id="root" class="view" hidden></section>
 </main></div>`;
 
@@ -525,7 +527,7 @@ export function go(page, quiet) {
   if (PAGE === 'security' && changed) $('view-security').cancelSetup();
   PAGE = page;
   document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== (page === 'project' ? 'root' : 'view-' + page); });
-  const section = page === 'project' || page === 'add' ? 'projects' : page;
+  const section = ['project', 'add', 'incept'].includes(page) ? 'projects' : page;
   document.querySelectorAll('#railnav [data-page]').forEach((b) => {
     if (b.dataset.page === section) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
@@ -551,7 +553,7 @@ export function go(page, quiet) {
 }
 
 export function addProject(path, id, goal) {
-  go('add');
+  go(path ? 'add' : 'incept');
   if (path) {
     $('intake-new').intakeReset?.();
     $('a-path').value = path;
@@ -919,6 +921,7 @@ export function boot() {
   wireSecurity();
   wireManage();
   wireIntake('new');
+  wireIncept();
   load();
   setInterval(() => { if (TOK && !LOADING && !$('shell').hidden) load(); }, 5000);
 }

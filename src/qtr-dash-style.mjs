@@ -257,8 +257,15 @@ legend{padding:0;font:400 19px var(--display)}
 .picker .pickpath{font-family:var(--mono);font-size:13px;word-break:break-all}
 .pick-list{max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
 .pick-dir{display:flex;align-items:center;gap:8px;color:inherit;text-align:left;background:none;border:1px solid transparent;border-radius:8px;padding:6px 10px;font:14px var(--sans);cursor:pointer;min-height:34px}
-.pick-dir:hover,.pick-dir:focus-visible{background:var(--wash);border-color:var(--edge)}
+.pick-dir:hover,.pick-dir:focus-visible{background:var(--bg);border-color:var(--edge)}
 .picker .pickact{display:flex;gap:10px;align-items:center;margin-top:8px}
+.inceptrack{display:flex;gap:6px;list-style:none;padding:0;margin:0 0 18px;flex-wrap:wrap}
+.inceptrack button{display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--edge);border-radius:999px;background:var(--paper);font:13px var(--sans);cursor:pointer;min-height:38px;color:inherit}
+.inceptrack button b{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--bg);font-size:12px}
+.inceptrack button[aria-current=step]{border-color:var(--accent);background:var(--bg)}
+.inceptrack button[aria-current=step] b{background:var(--accent);color:#221a08}
+.card.flat{border-style:dashed;box-shadow:none;margin-top:12px}
+.ipane textarea{width:100%;box-sizing:border-box}
 @media(forced-colors:active){input[type=checkbox]{appearance:auto}input[type=checkbox]::after{display:none}.navbtn[aria-current=page]{border:1px solid}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 `;

@@ -27,6 +27,7 @@ import { readDraft, consumeDraft } from './qtr-hook.mjs';
 import { createExample } from './qtr-example.mjs';
 import { prepareIntake, intakeMessage, askLocal, reviewIntake } from './qtr-intake.mjs';
 import { INTAKE_CLIENT } from './qtr-dash-intake.mjs';
+import { INCEPT_CLIENT } from './qtr-dash-incept.mjs';
 import { lockerOf, declareLockerTool, decideLockerTool, individualOwner } from './qtr-locker-gov.mjs';
 import { moderationQueue } from './qtr-comments.mjs';
 import { listScopeRequests } from './qtr-scopecr.mjs';
@@ -80,6 +81,7 @@ ${PROJECT_CLIENT}
 ${MANAGE_CLIENT}
 ${DASH_CLIENT}
 ${INTAKE_CLIENT}
+${INCEPT_CLIENT}
 boot();
 </script>
 </body></html>`;
