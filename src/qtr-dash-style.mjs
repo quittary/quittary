@@ -252,6 +252,13 @@ legend{padding:0;font:400 19px var(--display)}
   .editstep .fields{grid-template-columns:minmax(0,1fr);gap:8px}
   .editstep .fields .link{justify-self:start}
 }
+.picker{border:1px solid var(--edge);border-radius:12px;margin-top:8px;padding:10px 12px;background:var(--paper)}
+.picker .pickbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.picker .pickpath{font-family:var(--mono);font-size:13px;word-break:break-all}
+.pick-list{max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.pick-dir{display:flex;align-items:center;gap:8px;color:inherit;text-align:left;background:none;border:1px solid transparent;border-radius:8px;padding:6px 10px;font:14px var(--sans);cursor:pointer;min-height:34px}
+.pick-dir:hover,.pick-dir:focus-visible{background:var(--wash);border-color:var(--edge)}
+.picker .pickact{display:flex;gap:10px;align-items:center;margin-top:8px}
 @media(forced-colors:active){input[type=checkbox]{appearance:auto}input[type=checkbox]::after{display:none}.navbtn[aria-current=page]{border:1px solid}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 `;

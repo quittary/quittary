@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { Worker } from 'node:worker_threads';
 import { createInterface } from 'node:readline';
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync, realpathSync, mkdirSync, statSync, lstatSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, realpathSync, mkdirSync, statSync, lstatSync, readdirSync } from 'node:fs';
 import { join, sep, resolve, dirname, basename, isAbsolute } from 'node:path';
 import { createHash } from 'node:crypto';
 import { loadProject, statusView } from './qtr-coordinator.mjs';
@@ -999,6 +999,55 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
               return { error: 'owner or master access required' };
             if (snapshot().fingerprint !== packet.fingerprint) return changed;
             return { draft };
+          }
+          case '/api/admin/browse': {
+            const { user } = session();
+            const g = adminGate(user, 'create-project'); if (g) return { error: g };
+            // Directory listing for the folder picker: directories ONLY, never
+            // file names - the picker navigates structure, it does not read.
+            // System secret-bearing dirs are never listed regardless of the
+            // requester. Same absolute-path rules as intake.
+            const SYSTEM_SECRET_DIRS = new Set(['.ssh', '.gnupg', '.aws', '.azure', '.kube', '.docker']);
+            const requested = typeof body.path === 'string' ? body.path.trim() : '';
+            if (!requested) {
+              // Root level: the drive letters that actually exist (Windows);
+              // on POSIX the filesystem root itself.
+              if (process.platform === 'win32') {
+                const drives = [];
+                for (let c = 67; c <= 90; c++) {
+                  const letter = String.fromCharCode(c) + ':\\';
+                  if (existsSync(letter)) drives.push({ name: String.fromCharCode(c) + ':', path: letter });
+                }
+                return { path: '', parent: null, entries: drives };
+              }
+              return { path: '/', parent: null, entries: [{ name: '/', path: '/' }] };
+            }
+            if (!isAbsolute(requested) || /^[\\/]{2}/.test(requested)) return { error: 'enter the full path of a folder on this computer' };
+            if (!existsSync(requested)) return { error: 'that folder does not exist on this computer' };
+            let dir;
+            try { dir = realpathSync(requested); } catch { return { error: 'that folder cannot be read' }; }
+            if (!statSync(dir).isDirectory()) return { error: 'that path is not a folder' };
+            let names;
+            try { names = readdirSync(dir, { withFileTypes: true }); } catch { return { error: 'that folder cannot be read' }; }
+            const entries = [];
+            for (const ent of names) {
+              let isDir = ent.isDirectory();
+              if (!isDir && ent.isSymbolicLink()) {
+                try { isDir = statSync(join(dir, ent.name)).isDirectory(); } catch { isDir = false; }
+              }
+              if (!isDir) continue;
+              if (SYSTEM_SECRET_DIRS.has(ent.name.toLowerCase())) continue;
+              entries.push({ name: ent.name, path: join(dir, ent.name) });
+              if (entries.length >= 500) break;
+            }
+            entries.sort((a, b) => a.name.localeCompare(b.name));
+            const parent = dirname(dir);
+            return {
+              path: dir,
+              parent: parent === dir ? null : parent,
+              entries,
+              truncated: entries.length >= 500,
+            };
           }
           case '/api/admin/enroll': {
             const { user } = session();

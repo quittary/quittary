@@ -168,14 +168,14 @@ ${view('admin', `${head('People and settings', 'Administration')}
 <form class="card" id="goalform"><h2>Session goal</h2><label for="intent">What are you working toward today?</label><input id="intent" maxlength="500" required>
 <div class="row"><button type="submit" class="btn">Record goal</button><button type="button" class="link" data-add>Find projects in a folder</button><span id="intentmsg" class="msg" role="status"></span></div></form>`)}
 ${view('add', `${head('Enroll a local folder', 'Add project')}
-<form class="card" id="addform"><label for="a-path">Folder path on this computer</label><input id="a-path" required autocomplete="off" placeholder="C:\\Projects\\invoice-parser">
+<form class="card" id="addform"><label for="a-path">Folder path on this computer</label><div class="row" style="margin-top:0"><input id="a-path" required autocomplete="off" placeholder="C:\\Projects\\invoice-parser" style="flex:1;min-width:200px"><button type="button" class="btn small" id="a-browse">Browse…</button></div><div class="picker" id="pick-a-path" hidden><div class="pickbar"><button type="button" class="btn small pick-up">Up</button><span class="pickpath" role="status"></span></div><div class="pick-list"></div><div class="pickact"><button type="button" class="btn small gold pick-select">Use this folder</button><button type="button" class="link pick-cancel">Cancel</button></div></div>
 <div class="form-grid"><div><label for="a-id">Project ID</label><input id="a-id" required pattern="[a-z0-9][a-z0-9\\-]{1,60}" title="lowercase letters, numbers and hyphens" autocomplete="off"></div>
 <div><label for="a-clearance">Access level</label><select id="a-clearance"><option>viewer</option><option selected>operator</option><option>admin</option></select></div></div>
 <label for="a-name">Name (optional)</label><input id="a-name" maxlength="100" autocomplete="off">
 <label for="a-goal">Objective (optional) - what done looks like</label><input id="a-goal" maxlength="500">
 <div class="row"><button type="submit" class="btn gold">Add project</button><span id="a-msg" class="msg bad" role="alert"></span></div></form>
 ${intakePanel('new')}
-<form class="card" id="scanform"><h2>Not sure where it is?</h2><label for="dpath">Folder to scan for projects</label><input id="dpath" required placeholder="C:\\Projects">
+<form class="card" id="scanform"><h2>Not sure where it is?</h2><label for="dpath">Folder to scan for projects</label><div class="row" style="margin-top:0"><input id="dpath" required placeholder="C:\\Projects" style="flex:1;min-width:200px"><button type="button" class="btn small" id="d-browse">Browse…</button></div><div class="picker" id="pick-dpath" hidden><div class="pickbar"><button type="button" class="btn small pick-up">Up</button><span class="pickpath" role="status"></span></div><div class="pick-list"></div><div class="pickact"><button type="button" class="btn small gold pick-select">Use this folder</button><button type="button" class="link pick-cancel">Cancel</button></div></div>
 <div class="row"><button type="submit" class="btn">Scan folder</button></div><div id="dresults"></div></form>`)}
 <section id="root" class="view" hidden></section>
 </main></div>`;
@@ -747,6 +747,46 @@ export async function submitProject(event) {
   if (r.warning && $('pmsg')) $('pmsg').textContent = r.warning;
 }
 
+// Folder picker: navigates directories via /api/admin/browse. All state lives
+// on the picker element (dataset.current) because this file ships as source.
+export async function browseNav(picker, path) {
+  const list = picker.querySelector('.pick-list');
+  list.innerHTML = '<p class="msg">Reading folder…</p>';
+  let r = await api('/api/admin/browse', { path });
+  if (r.error && path) r = await api('/api/admin/browse', { path: '' });
+  if (r.error) { list.innerHTML = '<p class="msg bad">' + esc(r.error) + '</p>'; picker.querySelector('.pick-select').disabled = true; return; }
+  picker.dataset.current = r.path || '';
+  picker.querySelector('.pickpath').textContent = r.path || 'This computer';
+  picker.querySelector('.pick-up').disabled = !r.parent;
+  picker.querySelector('.pick-select').disabled = !r.path;
+  picker.dataset.parent = r.parent || '';
+  list.innerHTML = r.entries.map((e) => '<button type="button" class="pick-dir" data-dir="' + esc(e.path) + '">' + ICONS.folder + ' ' + esc(e.name) + '</button>').join('')
+    || '<p class="msg">No folders here - use this folder or go up.</p>';
+  if (r.truncated) list.innerHTML += '<p class="msg">Showing the first 500 folders.</p>';
+  list.querySelectorAll('.pick-dir').forEach((b) => { b.onclick = () => browseNav(picker, b.dataset.dir); });
+}
+
+export function toggleBrowse(inputId) {
+  const picker = $('pick-' + inputId);
+  if (!picker) return;
+  if (!picker.hidden) { picker.hidden = true; return; }
+  picker.hidden = false;
+  if (!picker.wired) {
+    picker.wired = true;
+    picker.querySelector('.pick-up').onclick = () => browseNav(picker, picker.dataset.parent || '');
+    picker.querySelector('.pick-cancel').onclick = () => { picker.hidden = true; $(inputId).focus(); };
+    picker.querySelector('.pick-select').onclick = () => {
+      const input = $(inputId);
+      input.value = picker.dataset.current || '';
+      input.dispatchEvent(new Event('input'));
+      picker.hidden = true;
+      input.focus();
+    };
+  }
+  browseNav(picker, picker.dataset.current || $(inputId).value.trim());
+  picker.querySelector('.pick-up').focus();
+}
+
 export async function scanFolder(event) {
   event.preventDefault();
   const out = $('dresults');
@@ -869,6 +909,8 @@ export function boot() {
     if (move && PAGE === 'project') { move.open = true; move.scrollIntoView({ block: 'center' }); $('tgo').focus(); }
   };
   $('addform').onsubmit = submitProject;
+  $('a-browse').onclick = () => toggleBrowse('a-path');
+  $('d-browse').onclick = () => toggleBrowse('dpath');
   $('scanform').onsubmit = scanFolder;
   $('a-path').addEventListener('input', () => {
     if (!$('a-id').typed) $('a-id').value = slugFrom($('a-path').value);
@@ -884,5 +926,5 @@ export function boot() {
 export const WORKSPACE_CLIENT = [
   $, esc, paint, clean, request, api, dlFile, signout, humanize, ago, isOwner, isManager, projectList, title, touched, byRecent,
   closedProject, cardReasons, boardGroups, projectProgress, projectCard, progressSummary, boardHtml, heroHtml, alertHtml, renderHome, matches, renderProjects, renderActivity, renderShell, render, showMenu,
-  showManage, clearOpenStatus, startOpenStatus, go, addProject, slugFrom, load, showSignin, login, onClick, tryExample, onKey, submitProject, scanFolder, wireFeedback, boot, checkVersion, installUpdate,
+  showManage, clearOpenStatus, startOpenStatus, go, addProject, slugFrom, load, showSignin, login, onClick, tryExample, onKey, submitProject, scanFolder, toggleBrowse, browseNav, wireFeedback, boot, checkVersion, installUpdate,
 ].map(String).join('\n');

@@ -35,7 +35,7 @@ export function intakeDraftHtml(d) {
       + (s.requires.human_input ? ' <span class="chip warn">Needs a person</span>' : '') + '</p>'
       + line('Who', s.who) + line('Where', s.where) + line('Done when', s.acceptance)
       + line('Complexity', s.requires.complexity || 'unknown') + items('Skills', s.requires.skills || [])
-      + items('Tools', s.requires.tools) + items('Decisions', s.requires.decisions) + items('Questions', s.requires.questions.map((q) => q.text))
+      + items('Tools', s.requires.tools) + items('Services', s.requires.services || []) + items('Decisions', s.requires.decisions) + items('Questions', s.requires.questions.map((q) => q.text))
       + items('Depends on', s.requires.depends_on.map((x) => x.id + ' (' + x.strength + ')'))
       + line('Sources', s.sources.join(', ')) + '</li>').join('') + '</ol>'
     + '<div class="row"><button type="button" class="btn" data-in="download">Download draft JSON</button><button type="button" class="btn" data-in="use">Use objective</button></div>';

@@ -676,3 +676,50 @@ test('non-top user sees nonempty queue items only for assigned projects, not una
   const afterSpendIds = (after.queues?.spend || []).map((x) => x.project_id).sort();
   assert.deepEqual(afterSpendIds, ['assigned-p'], 'revoked project disappears from queue on next request while assigned project stays');
 });
+
+test('folder browse lists directories only, hides system secret dirs, gates access', async () => {
+  const dir = project();
+  let server;
+  try {
+    const { createTree, saveTree, registerTreeProject } = await import('../src/qtr-tree.mjs');
+    const t = createTree({ adminId: 'nate', adminPassword: 'pw-1' });
+    saveTree(t, dir);
+    registerTreeProject(t, dir, { project_id: 'quittary', canonical_root: dir, required_clearance: 'viewer', locker_tools: [] });
+    // a navigation playground: dirs visible, files invisible, .ssh hidden
+    mkdirSync(join(dir, 'play', 'alpha'), { recursive: true });
+    mkdirSync(join(dir, 'play', 'beta'), { recursive: true });
+    mkdirSync(join(dir, 'play', '.ssh'), { recursive: true });
+    writeFileSync(join(dir, 'play', 'readme.txt'), 'not a directory - must not appear');
+    server = await startServer(dir, { port: 0 });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const post = (p, b, tok) => fetch(`${base}${p}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-qtr-session': tok || '' },
+      body: JSON.stringify(b),
+    }).then((r) => r.json());
+    const { token } = await post('/api/auth', { user_id: 'nate', password: 'pw-1' });
+
+    const res = await post('/api/admin/browse', { path: join(dir, 'play') }, token);
+    const names = res.entries.map((e) => e.name);
+    assert.ok(names.includes('alpha') && names.includes('beta'), 'directories listed');
+    assert.ok(!names.includes('readme.txt'), 'files never listed');
+    assert.ok(!names.includes('.ssh'), 'system secret dirs hidden');
+    assert.equal(res.parent ? 1 : 0, 1, 'parent provided for navigation');
+
+    // wrong credentials: nothing
+    const denied = await post('/api/admin/browse', { path: join(dir, 'play') });
+    assert.ok(denied.error);
+    // nonsense paths get honest errors, never crashes or leaks
+    const missing = await post('/api/admin/browse', { path: join(dir, 'no-such-place') }, token);
+    assert.ok(/does not exist/.test(missing.error));
+    const relative = await post('/api/admin/browse', { path: 'play' }, token);
+    assert.ok(relative.error);
+    const file = await post('/api/admin/browse', { path: join(dir, 'play', 'readme.txt') }, token);
+    assert.ok(/not a folder/.test(file.error));
+    // root level responds with something navigable on every platform
+    const roots = await post('/api/admin/browse', { path: '' }, token);
+    assert.ok(roots.entries.length >= 1);
+  } finally {
+    if (server) await new Promise((r) => server.close(r));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
