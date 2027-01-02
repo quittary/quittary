@@ -115,6 +115,17 @@ async function launcher(dir, root, port, cli, desktop, authorize) {
     check(isAbsolute(target) && (await lstat(target)).isDirectory() && !inside(root,await realpath(target)));
     const path = join(target, 'Quittary ' + basename(dir) + '.lnk');
     const temp = join(dir,'Open Quittary.lnk');
+    // The brand mark travels inside the package: the shortcut carries it the
+    // same way the first-run installer's does, so an update does not strip the
+    // identity off the desktop. Best-effort - a missing asset never blocks a launcher.
+    let iconArgs = [];
+    try {
+      const iconSource = join(cli, '..', 'src', 'assets', 'quittary.ico');
+      const iconTarget = join(dir, 'quittary.ico');
+      await copyFile(iconSource, iconTarget);
+      check((await lstat(iconTarget)).isFile());
+      iconArgs = ['$link.IconLocation = $env:Q_ICON'];
+    } catch { iconArgs = []; }
     // Only constant PowerShell source; never interpolate local paths into script text.
     const command = [
       "$ErrorActionPreference = 'Stop'",
@@ -123,9 +134,10 @@ async function launcher(dir, root, port, cli, desktop, authorize) {
       '$link.TargetPath = $env:Q_NODE',
       '$link.Arguments = $env:Q_ARGS',
       '$link.WorkingDirectory = $env:Q_WORK',
+      ...iconArgs,
       '$link.Save()',
     ].join('; ');
-    const env = {...options.env, Q_LINK:temp, Q_NODE:process.execPath, Q_ARGS:'"'+cli+'" '+args.join(' '), Q_WORK:root};
+    const env = {...options.env, Q_LINK:temp, Q_NODE:process.execPath, Q_ARGS:'"'+cli+'" '+args.join(' '), Q_WORK:root, Q_ICON:join(dir,'quittary.ico')};
     await run(powershell,['-NoProfile','-NonInteractive','-Command',command],{...options, env});
     check((await lstat(temp)).isFile());
     // The visible shortcut is the last step, and never replaces an existing one.

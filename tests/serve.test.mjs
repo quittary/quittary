@@ -803,6 +803,148 @@ test('inception endpoint mints a governed project and refuses malformed plans', 
   }
 });
 
+test('incept-assist: instruct builds the paste-loop packet, parse validates, abuse refused', async () => {
+  const dir = project();
+  let server;
+  try {
+    const { createTree, saveTree } = await import('../src/qtr-tree.mjs');
+    const t = createTree({ adminId: 'nate', adminPassword: 'pw-1' });
+    saveTree(t, dir);
+    server = await startServer(dir, { port: 0 });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const post = (p, b, tok) => fetch(`${base}${p}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-qtr-session': tok || '' },
+      body: JSON.stringify(b),
+    }).then((r) => r.json());
+    const { token } = await post('/api/auth', { user_id: 'nate', password: 'pw-1' });
+    const idea = 'a tool that watches my clips folder and queues uploads';
+
+    // instruct: the instruction carries the seed as evidence, nothing else needed
+    const ins = await post('/api/admin/incept-assist', { action: 'instruct', idea, pasted: '' }, token);
+    assert.ok(ins.message.includes('intake planner'), 'the proven instruction text is reused');
+    assert.ok(ins.message.includes('Owner idea') && ins.message.includes('watches my clips'), 'the seed is the evidence');
+    assert.ok(ins.fingerprint);
+
+    // parse: a well-formed agent reply becomes a validated draft
+    const reply = JSON.stringify({
+      fingerprint: ins.fingerprint,
+      objective: 'clips are queued for upload automatically',
+      status: 'nothing exists yet',
+      constraints: ['never upload raw clips publicly'],
+      questions: [],
+      sources: ['Owner idea'],
+      deliverables: [
+        { id: 'dl-watch', name: 'watch recordings', acceptance: 'clip detected', who: 'agent', where: 'local',
+          sources: ['Owner idea'],
+          requires: { human_input: false, tools: ['node'], decisions: [], questions: [], depends_on: [], services: [] } },
+        { id: 'dl-queue', name: 'queue uploads', acceptance: 'queue entry appears', who: 'joint', where: 'local',
+          sources: ['Owner idea'],
+          requires: { human_input: true, tools: ['node'], decisions: [], questions: [], depends_on: [{ id: 'dl-watch', strength: 'hard' }], services: ['youtube-upload'] } },
+      ],
+    });
+    const parsed = await post('/api/admin/incept-assist', { action: 'parse', idea, pasted: '', fingerprint: ins.fingerprint, reply }, token);
+    assert.equal(parsed.draft.schema, 'intake-draft/1');
+    assert.equal(parsed.draft.deliverables.length, 2);
+    assert.equal(parsed.draft.deliverables[1].requires.depends_on[0].id, 'dl-watch');
+    assert.equal(parsed.draft.deliverables[1].requires.services[0], 'youtube-upload');
+    assert.equal(parsed.draft.requires_human_signoff, true, 'the draft itself declares it is not approval');
+
+    // refusal matrix
+    const stale = await post('/api/admin/incept-assist', { action: 'parse', idea: 'EDITED seed', pasted: '', fingerprint: ins.fingerprint, reply }, token);
+    assert.ok(stale.error && stale.error.includes('seed changed'), 'editing the seed after copying is caught');
+    const garbage = await post('/api/admin/incept-assist', { action: 'parse', idea, pasted: '', fingerprint: ins.fingerprint, reply: 'not json' }, token);
+    assert.ok(garbage.error, 'non-json refused');
+    const noseed = await post('/api/admin/incept-assist', { action: 'instruct', idea: '', pasted: '' }, token);
+    assert.ok(noseed.error, 'empty seed refused');
+    const secret = await post('/api/admin/incept-assist', { action: 'instruct', idea: 'key: -----BEGIN RSA PRIVATE KEY----- abc', pasted: '' }, token);
+    assert.ok(secret.error, 'secret-shaped seed refused');
+    const secretReply = await post('/api/admin/incept-assist', { action: 'parse', idea, pasted: '', fingerprint: ins.fingerprint,
+      reply: reply.replace('clips are queued', 'key -----BEGIN RSA PRIVATE KEY----- zzz clips are queued') }, token);
+    assert.ok(secretReply.error, 'secret-shaped reply refused');
+    const foreign = JSON.parse(reply);
+    foreign.fingerprint = 'deadbeef';
+    const mismatched = await post('/api/admin/incept-assist', { action: 'parse', idea, pasted: '', fingerprint: ins.fingerprint, reply: JSON.stringify(foreign) }, token);
+    assert.ok(mismatched.error, 'a reply written for different sources refused');
+    const unauth = await post('/api/admin/incept-assist', { action: 'instruct', idea, pasted: '' });
+    assert.ok(unauth.error, 'no session, no bridge');
+    const badfield = await post('/api/admin/incept-assist', { action: 'instruct', idea, pasted: '', hack: true }, token);
+    assert.ok(badfield.error, 'unexpected fields refused');
+  } finally {
+    if (server) await new Promise((r) => server.close(r));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('self-registration pendings, the owner decides, and the abuse matrix refuses', async () => {
+  const dir = project();
+  let server;
+  try {
+    const { createTree, saveTree } = await import('../src/qtr-tree.mjs');
+    const t = createTree({ adminId: 'nate', adminPassword: 'pw-1' });
+    saveTree(t, dir);
+    server = await startServer(dir, { port: 0 });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const post = (p, b, tok, extraHeaders = {}) => fetch(`${base}${p}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-qtr-session': tok || '', origin: base, ...extraHeaders },
+      body: JSON.stringify(b),
+    }).then((r) => r.json());
+
+    // a stranger registers: pending, never active
+    const reg = await post('/api/register', { user_id: 'casey', password: 'casey-pass-99' });
+    assert.equal(reg.registered, 'casey');
+    assert.equal(reg.status, 'pending');
+    // pending accounts cannot sign in, and the refusal is honest about why
+    const early = await post('/api/auth', { user_id: 'casey', password: 'casey-pass-99' });
+    assert.ok(early.error && early.error.includes('waiting for the workspace owner'), 'pending sign-in explains itself');
+    assert.ok(!early.error.includes('qtr-tree:'), 'internal module prefix never leaks to the user');
+    // the pending user is forced to the minimum no matter what is asked for
+    const tree = loadTree(dir);
+    assert.equal(tree.users.casey.kind, 'human');
+    assert.equal(tree.users.casey.clearance, 'viewer');
+    assert.equal(tree.users.casey.status, 'pending');
+
+    // abuse matrix
+    const dup = await post('/api/register', { user_id: 'casey', password: 'whatever-99' });
+    assert.ok(dup.error && dup.error.includes('taken'), 'duplicate refused');
+    const short = await post('/api/register', { user_id: 'newcomer', password: 'short' });
+    assert.ok(short.error, 'short password refused');
+    const inject = await post('/api/register', { user_id: 'newcomer', password: 'long-enough-99', clearance: 'owner' });
+    assert.ok(inject.error && inject.error.includes('unexpected'), 'injected fields refused');
+    const noorigin = await fetch(`${base}/api/register`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user_id: 'nobody', password: 'long-enough-99' }),
+    }).then((r) => r.json());
+    assert.ok(noorigin.error, 'missing origin refused - no cross-site posting');
+    const evilorigin = await post('/api/register', { user_id: 'nobody', password: 'long-enough-99' }, '', { origin: 'http://evil.example.com' });
+    assert.ok(evilorigin.error, 'foreign origin refused');
+    const admindup = await post('/api/register', { user_id: 'nate', password: 'long-enough-99' });
+    assert.ok(admindup.error, 'existing owner name refused');
+
+    // a non-owner cannot decide
+    const { token: ownerTok } = await post('/api/auth', { user_id: 'nate', password: 'pw-1' });
+    const unauth = await post('/api/admin/decide-user', { user_id: 'casey', approve: true });
+    assert.ok(unauth.error, 'unauthenticated decide refused');
+
+    // decline removes the account entirely - no limbo
+    await post('/api/register', { user_id: 'declined', password: 'long-enough-99' });
+    const dec = await post('/api/admin/decide-user', { user_id: 'declined', approve: false }, ownerTok);
+    assert.equal(dec.approved, false);
+    assert.ok(!loadTree(dir).users.declined, 'declined account is gone');
+
+    // approval activates, and the new user can sign in
+    const app = await post('/api/admin/decide-user', { user_id: 'casey', approve: true }, ownerTok);
+    assert.equal(app.approved, true);
+    const signed = await post('/api/auth', { user_id: 'casey', password: 'casey-pass-99' });
+    assert.ok(signed.token, 'approved user signs in');
+    // double-decide refuses: the decision is made exactly once
+    const again = await post('/api/admin/decide-user', { user_id: 'casey', approve: false }, ownerTok);
+    assert.ok(again.error, 'no re-deciding an active user');
+  } finally {
+    if (server) await new Promise((r) => server.close(r));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('inception creates the project folder for idea-only seeds, one level deep only', async () => {
   const dir = project();
   let server;

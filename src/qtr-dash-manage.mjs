@@ -90,8 +90,10 @@ export function renderManage(s, force) {
   if (!manage || !s.tree) return;
   const options = s.tree.projects.map((p) => '<option>' + esc(p.project_id) + '</option>').join('');
   paint($('users'), s.tree.users.map((u) => '<div class="item"><span class="chip">' + esc(u.clearance) + '</span><span class="grow"><b>' + esc(u.user_id) + '</b> <span class="msg">' + esc(u.kind) + ' · ' + esc(u.status) + '</span></span>'
-    + (options ? '<span class="inline" data-nodirty style="margin:0"><select aria-label="Project for ' + esc(u.user_id) + '">' + options + '</select><button type="button" class="btn small" data-assign="' + esc(u.user_id) + '">Assign</button></span>' : '')
-    + (u.user_id !== s.tree.admin_id ? '<button type="button" class="btn small" data-lock="' + esc(u.user_id) + '" data-locked="' + (u.status === 'active') + '">' + (u.status === 'active' ? 'Lock' : 'Unlock') + '</button>' : '') + '</div>').join(''), force);
+    + (u.status === 'pending'
+      ? '<button type="button" class="btn small gold" data-approve="' + esc(u.user_id) + '">Approve</button><button type="button" class="btn small" data-deny="' + esc(u.user_id) + '">Decline</button>'
+      : (options ? '<span class="inline" data-nodirty style="margin:0"><select aria-label="Project for ' + esc(u.user_id) + '">' + options + '</select><button type="button" class="btn small" data-assign="' + esc(u.user_id) + '">Assign</button></span>' : '')
+        + (u.user_id !== s.tree.admin_id ? '<button type="button" class="btn small" data-lock="' + esc(u.user_id) + '" data-locked="' + (u.status === 'active') + '">' + (u.status === 'active' ? 'Lock' : 'Unlock') + '</button>' : '')) + '</div>').join(''), force);
   paint($('tprojects'), s.tree.projects.map((p) => '<div class="item"><span class="grow"><b>' + esc(p.project_id) + '</b><span class="msg" style="display:block">' + esc(p.required_clearance) + ' · tools: ' + esc(p.locker_tools.join(', ') || 'none') + ' · ' + esc(p.description_ref || 'no description file') + '</span></span>'
     + (p.checked_out_by ? '<span class="chip warn">Checked out by ' + esc(p.checked_out_by) + '</span>'
       : p.require_2fa ? '<button type="button" class="btn small" data-open="' + esc(p.project_id) + '">Open to check out</button>'
@@ -199,6 +201,14 @@ export function wireManage() {
       const project_id = b.parentElement.querySelector('select').value;
       const r = await api('/api/admin/assign', { user_id: d.assign, project_id });
       report('admmsg', r, !r.error, d.assign + ' assigned to ' + project_id + '.');
+    } else if (d.approve) {
+      const r = await api('/api/admin/decide-user', { user_id: d.approve, approve: true });
+      if (!r.error) await load(true);
+      report('admmsg', r, !r.error, d.approve + ' approved - they can sign in now.');
+    } else if (d.deny) {
+      const r = await api('/api/admin/decide-user', { user_id: d.deny, approve: false });
+      if (!r.error) await load(true);
+      report('admmsg', r, !r.error, d.deny + ' declined and removed.');
     } else if (d.lock) {
       const r = await api('/api/admin/lock-user', { user_id: d.lock, locked: d.locked === 'true' });
       report('admmsg', r, !r.error, d.lock + (d.locked === 'true' ? ' locked.' : ' unlocked.'));

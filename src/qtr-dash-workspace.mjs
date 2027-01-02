@@ -55,6 +55,17 @@ export const SIGNIN_HTML = `<div id="signin" class="signin" hidden><main class="
 <p id="lmsg" class="msg bad" role="alert"></p>
 <p id="loginstatus" class="msg" role="status"></p>
 <button type="button" class="btn" id="forgot" hidden>Forgot password?</button>
+<p class="msg signin-register">No account yet? <button type="button" class="link" id="showregister">Create one</button> - the workspace owner approves new accounts.</p>
+</form>
+<form id="registerform" hidden autocomplete="off">
+<h1>Create an account</h1>
+<p class="msg">This is someone&rsquo;s workspace: they approve new accounts by hand. You can sign in as soon as they do - nothing here grants access on its own.</p>
+<label for="ru">Username <span class="msg">- lowercase letters, numbers, hyphens</span></label><input id="ru" name="username" autocomplete="username" required pattern="[a-z0-9][a-z0-9\-]*" maxlength="64">
+<label for="rp">Password <span class="msg">- at least 8 characters</span></label><input id="rp" name="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required>
+<label for="rc">Confirm password</label><input id="rc" type="password" autocomplete="new-password" minlength="8" maxlength="256" required>
+<button type="submit" class="btn gold">Request access</button>
+<p id="regmsg" class="msg" role="status"></p>
+<button type="button" class="link" id="cancelregister">Back to sign in</button>
 </form>
 <div class="feedback-invite">
 <p><b>New here?</b> How was your first experience with Quittary? <b>Returning?</b> What brought you back?</p>
@@ -876,6 +887,42 @@ export function boot() {
   }
   $('forgot').onclick = () => recoveryView(true);
   $('cancelreset').onclick = () => recoveryView(false);
+  const regform = $('registerform');
+  function registerView(open) {
+    regform.reset();
+    $('regmsg').textContent = '';
+    $('regmsg').className = 'msg';
+    $('loginform').hidden = open;
+    regform.hidden = !open;
+    $(open ? 'ru' : 'lu').focus();
+  }
+  $('showregister').onclick = () => registerView(true);
+  $('cancelregister').onclick = () => registerView(false);
+  regform.onsubmit = async (event) => {
+    event.preventDefault();
+    if ($('rp').value !== $('rc').value) {
+      $('regmsg').className = 'msg bad';
+      $('regmsg').textContent = 'The passwords do not match.';
+      $('rc').focus();
+      return;
+    }
+    const button = regform.querySelector('[type="submit"]');
+    if (button.disabled) return;
+    button.disabled = true;
+    const result = await api('/api/register', { user_id: $('ru').value.trim(), password: $('rp').value });
+    button.disabled = false;
+    if (!result.registered) {
+      $('regmsg').className = 'msg bad';
+      $('regmsg').textContent = result.error || 'Registration failed.';
+      $('ru').focus();
+      return;
+    }
+    regform.hidden = true;
+    $('loginform').hidden = false;
+    $('lu').value = result.registered;
+    $('loginstatus').textContent = 'Account requested. The workspace owner approves new accounts - you can sign in as soon as they do.';
+    $('lp').focus();
+  };
   reset.onsubmit = async (event) => {
     event.preventDefault();
     if ($('rpass').value !== $('rconfirm').value) {
