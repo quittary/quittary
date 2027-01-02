@@ -24,8 +24,8 @@ export function inceptView() {
 <textarea id="i-idea" rows="3" maxlength="2000" placeholder="Example: a tool that watches my game clips folder and uploads new clips to my channel backlog"></textarea>
 <details class="card flat"><summary>Paste a README, notes or a spec instead</summary>
 <label for="i-pasted">Pasted text</label><textarea id="i-pasted" rows="8" maxlength="60000" placeholder="Paste any project text - it stays on this machine."></textarea></details>
-<div class="card flat"><h3>Or connect a project folder</h3>
-<p class="msg">Quittary reads only well-known document names (README, CHARTER, package.json and similar), never everything, and shows you what it found. Secret-shaped file names are excluded before reading.</p>
+<div class="card flat"><h3>The project's home folder <span class="msg">- required before signing; a new path is created when you sign</span></h3>
+<p class="msg">Every project needs a home on this computer - the folder its files, memory and signed records live in. Point at a folder that exists, or type a path that does not exist yet: it is created for you when you approve, one level inside a folder that does. If the folder already has documents, you can read them as evidence - Quittary reads only well-known document names (README, CHARTER, package.json and similar), never everything, and shows you what it found. Secret-shaped file names are excluded before reading.</p>
 <div class="row" style="margin-top:0"><input id="i-path" autocomplete="off" placeholder="C:\\Projects\\my-project" style="flex:1;min-width:200px"><button type="button" class="btn small" id="i-browse">Browse…</button><button type="button" class="btn small dark" id="i-scan">Read this folder</button></div><div class="picker" id="pick-i-path" hidden><div class="pickbar"><button type="button" class="btn small pick-up">Up</button><span class="pickpath" role="status"></span></div><div class="pick-list"></div><div class="pickact"><button type="button" class="btn small gold pick-select">Use this folder</button><button type="button" class="link pick-cancel">Cancel</button></div></div>
 <div id="i-evidence"></div></div>
 <div class="row"><button type="button" class="btn gold" id="i-seed-next">Start building the structure</button><span id="i-seed-msg" class="msg" role="status"></span></div>
@@ -66,8 +66,8 @@ export function inceptView() {
 <div class="card"><h2>What agents may use</h2>
 <p class="lead">This is the signed perimeter: the exact tools, folders and capabilities an agent may use on this project. Your approval signature attests to exactly this - pre-filled from your steps, editable before you sign.</p>
 <label for="i-perm-dirs">Folders agents may touch <span class="msg">- comma-separated, absolute paths</span></label>
-<p class="fieldhelp">Nothing outside these folders may be read or written by any agent, ever. Pre-filled with the connected folder.</p>
-<input id="i-perm-dirs" autocomplete="off" placeholder="C:\Projects\my-project">
+<p class="fieldhelp">Nothing outside these folders may be read or written by any agent, ever. The project's home folder is always included - add any further folders here, comma-separated or with Browse.</p>
+<div class="row" style="margin-top:0"><input id="i-perm-dirs" autocomplete="off" placeholder="C:\\Projects\\my-project" style="flex:1;min-width:200px"><button type="button" class="btn small" id="i-perm-dirs-browse">Browse…</button></div><div class="picker" id="pick-i-perm-dirs" hidden><div class="pickbar"><button type="button" class="btn small pick-up">Up</button><span class="pickpath" role="status"></span></div><div class="pick-list"></div><div class="pickact"><button type="button" class="btn small gold pick-select">Add this folder</button><button type="button" class="link pick-cancel">Cancel</button></div></div>
 <label for="i-perm-tools">Tools agents may run <span class="msg">- comma-separated program names</span></label>
 <p class="fieldhelp">Pre-filled as the union of what your steps asked for. Removing one here does not remove it from the step - it means the step cannot run, which the supervisor will surface instead of silently failing.</p>
 <input id="i-perm-tools" autocomplete="off" placeholder="node, ffmpeg">
@@ -91,6 +91,8 @@ export function inceptView() {
 <div class="form-grid"><div><label for="i-proj-name">Project name</label><input id="i-proj-name" maxlength="100" autocomplete="off"></div>
 <div><label for="i-proj-id">Project ID <span class="msg">- lowercase letters, numbers, hyphens</span></label><input id="i-proj-id" pattern="[a-z0-9][a-z0-9\-]{1,60}" autocomplete="off"></div></div>
 <p class="msg" id="i-approval-folder"></p>
+<div id="i-approval-folderbox"><label for="i-afpath">Project home folder <span class="msg">- existing, or a new path created when you sign</span></label>
+<div class="row" style="margin-top:0"><input id="i-afpath" autocomplete="off" placeholder="C:\\Projects\\my-project" style="flex:1;min-width:200px"><button type="button" class="btn small" id="i-afbrowse">Browse…</button></div><div class="picker" id="pick-i-afpath" hidden><div class="pickbar"><button type="button" class="btn small pick-up">Up</button><span class="pickpath" role="status"></span></div><div class="pick-list"></div><div class="pickact"><button type="button" class="btn small gold pick-select">Use this folder</button><button type="button" class="link pick-cancel">Cancel</button></div></div></div>
 <div class="row"><button type="button" class="btn small" id="i-approval-back">Back to permissions</button><button type="button" class="btn gold" id="i-approve">Approve and mint the project</button><span id="i-approval-msg" class="msg bad" role="alert"></span></div>
 </div></section>`;
 }
@@ -385,6 +387,14 @@ export function inceptRenderPerimeter() {
     perm.never_include = ['*.pem', '*.key', '.env*', 'secrets.*', '*credential*'];
     perm.run_policy = 'barrier';
   }
+  // The project home is inside the perimeter no matter what - it is the
+  // canonical root every agent brief is measured against. Keep it visible and
+  // first even when the folder was connected after an earlier pass through
+  // this pane, so the list never pretends the home is out of scope.
+  if (st.seed.folder) {
+    const home = st.seed.folder.toLowerCase();
+    perm.allowed_dirs = [st.seed.folder, ...perm.allowed_dirs.filter((d) => d.toLowerCase() !== home)];
+  }
   document.getElementById('i-perm-dirs').value = perm.allowed_dirs.join(', ');
   document.getElementById('i-perm-tools').value = perm.allowed_tools.join(', ');
   document.getElementById('i-perm-network').checked = perm.network;
@@ -443,7 +453,15 @@ export function inceptRenderApproval() {
     + '<br>network: ' + (perm.network ? 'allowed' : 'not allowed') + ' · paid services: ' + (perm.paid ? 'allowed' : 'not allowed')
     + '<br>never include: ' + esc(perm.never_include.join(', '))
     + '<br>run policy: ' + esc(perm.run_policy) + '</p></div>';
-  document.getElementById('i-approval-folder').textContent = 'Project folder: ' + (st.seed.folder || '(none connected - choose one below before approving)');
+  document.getElementById('i-approval-folder').textContent = st.seed.folder
+    ? 'Project folder: ' + st.seed.folder
+    : 'No project folder yet - every project needs a home before it can be signed. Type a path below or browse for one; a path that does not exist is created when you sign.';
+  const afpath = document.getElementById('i-afpath');
+  if (st.seed.folder && afpath.value !== st.seed.folder) afpath.value = st.seed.folder;
+  if (!afpath.wired) {
+    afpath.wired = true;
+    afpath.addEventListener('input', () => { inceptState().seed.folder = afpath.value.trim(); });
+  }
   // identity prefill
   if (!st.project_id) {
     const base = st.name || (st.seed.folder ? st.seed.folder.split(/[\\/]/).filter(Boolean).pop() : '') || st.objective;
@@ -487,7 +505,11 @@ export async function inceptApprove() {
   const msg = document.getElementById('i-approval-msg');
   msg.textContent = '';
   const st = inceptState();
-  if (!st.seed.folder) { msg.textContent = 'A project folder is required - go back to the seed step and connect one.'; return; }
+  // The approval pane carries its own folder input - collect it now so a
+  // folder chosen here counts without a trip back to the seed pane.
+  const afpath = document.getElementById('i-afpath');
+  if (afpath && afpath.value.trim()) st.seed.folder = afpath.value.trim();
+  if (!st.seed.folder) { msg.textContent = 'Give the project a home first - type a path or browse in the folder field just above. A new path is created when you sign.'; afpath.focus(); return; }
   const id = document.getElementById('i-proj-id').value.trim();
   if (!/^[a-z0-9][a-z0-9-]{1,60}$/.test(id)) { msg.textContent = 'The project id must be lowercase letters, numbers and hyphens.'; return; }
   const btn = document.getElementById('i-approve');
@@ -610,10 +632,12 @@ export function wireIncept() {
   document.getElementById('i-structure-next').onclick = inceptStructureNext;
   document.getElementById('i-map-back').onclick = () => { inceptRenderStructure(); inceptGo(2); };
   document.getElementById('i-map-next').onclick = () => { inceptRenderPerimeter(); inceptGo(4); };
+  document.getElementById('i-perm-dirs-browse').onclick = () => toggleBrowse('i-perm-dirs', true);
   document.getElementById('i-perm-back').onclick = () => { inceptRenderMap(); inceptGo(3); };
   document.getElementById('i-perm-network').addEventListener('change', inceptPermNetworkNote);
   document.getElementById('i-perm-next').onclick = () => { inceptPermCollect(); inceptRenderApproval(); inceptGo(5); };
   document.getElementById('i-approval-back').onclick = () => { inceptRenderPerimeter(); inceptGo(4); };
+  document.getElementById('i-afbrowse').onclick = () => toggleBrowse('i-afpath');
   document.getElementById('i-approve').onclick = inceptApprove;
   document.getElementById('i-add-constraint').onclick = () => { inceptState().constraints.push(''); inceptRenderStructure(); const inps = document.querySelectorAll('[data-con]'); if (inps.length) inps[inps.length - 1].focus(); };
 }
