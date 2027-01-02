@@ -17,7 +17,7 @@ const qaOrigin = 'https://quittary.io';
 const productPath = '/travelers';
 const installerPaths = ['/quittary-setup.bat', '/quittary-setup.sh'];
 const share = '/handoff.png';
-const routes = [productPath, '/', '/about', '/accessibility', '/howto', '/contact', '/contact.js', '/mcp', '/terms', '/privacy', '/refund',
+const routes = [productPath, '/', '/about', '/accessibility', '/howto', '/evidence', '/contact', '/contact.js', '/mcp', '/terms', '/privacy', '/refund',
   '/recover', '/success', '/pickup', '/verify', '/site.css', '/checkout.js', '/order.js',
   '/catalog.js', '/demo.js', '/pickup.js', '/verify.js', '/favicon.svg', '/sitemap.xml', ...installerPaths];
 const artifact = process.argv[2];
