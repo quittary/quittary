@@ -10,7 +10,7 @@ This file is public-safe by deliberate design: the repository is public,
 so it carries product scope only — no internal machine topology, personal
 details, or local paths. Internal annex material lives outside the repo.
 
-Last updated: 2027-01-02, after the launchpad update-channel repair.
+Last updated: 2027-01-02, after the dashboard branding alignment.
 
 ---
 
@@ -125,13 +125,11 @@ full picture; it is not in this repo by design (see the public-hygiene rule).
 
 1. **Seed-evidence → structure pane prominence** — evidence gathered at
    inception should surface prominently in the project structure pane.
-2. **Dashboard branding match** — dashboard visual identity should match
-   the quittary.com site.
-3. **Traveler encryption posture for verification sections** — the known
+2. **Traveler encryption posture for verification sections** — the known
    residual exposure: raw bundles carry verification tests as plaintext.
    The delivery-key machinery exists; integration is deliberately deferred.
    See docs/verified-work.md's residual-exposure analysis.
-4. **Test-harness parallelism flake hardening.**
+3. **Test-harness parallelism flake hardening.**
 
 ## 7a. The update channel, repaired (2027-01-02)
 
@@ -142,6 +140,15 @@ one constant `Quittary.lnk` points at it forever; every canonical-workspace
 serve self-heals both; the setup installer is versionless and is the
 external recovery vector for anyone the channel itself cannot reach.
 Details and honest residuals: docs/launchpad.md.
+
+## 7b. The brand carried into the dashboard (2027-01-02)
+
+The public identity — the golden-hour field-guide landscape — now owns the
+first impression: the sign-in renders the cover scene (derived, not copied,
+from brand/quittary-cover.svg) with the serif wordmark in the cover's own
+evergreen ink. The dark surfaces (rail, tickets) deepened from neutral
+charcoal into the brand evergreen pair. The line-art illustration stays
+inside tickets, where the launch-card design language puts it.
 
 ## 8. How work happens here
 
