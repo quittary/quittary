@@ -205,8 +205,15 @@ export function createSurface(runDir) {
   // ---- path safety: confined to workspace/, the worker's entire world ----
   function safePath(rel) {
     if (typeof rel !== 'string' || !rel || rel.includes('\0')) return null;
-    const normalized = normalize(rel).replace(/^([/\\])+/, '');
-    const abs = resolve(L.workspace, normalized);
+    // Backslash is a separator for validation on every platform: worker input
+    // is platform-agnostic, and a path that traverses on Windows must be
+    // refused on Linux too - the confinement boundary must not depend on the
+    // host OS. (On Linux a backslash is otherwise an inert filename character,
+    // which would make traversal checks platform-dependent.)
+    const unified = rel.replace(/\\/g, '/');
+    const segments = unified.split('/').filter((s) => s && s !== '.');
+    if (segments.some((s) => s === '..')) return null;
+    const abs = resolve(L.workspace, segments.join('/'));
     if (abs !== L.workspace && !abs.startsWith(L.workspace + sep)) return null;
     return abs;
   }
