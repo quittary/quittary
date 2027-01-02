@@ -95,6 +95,20 @@ function maskSection(name, v) {
       return maskKeys(v, ['signature', 'signed_payload_sha256', 'public_pem']);
     case 'grant':
       return maskKeys(v, ['signature']);
+    case 'continuity': {
+      // Machine-verified state assertions carry schema-declared sha256
+      // digests of verified artifacts - proof material, not secrets. The
+      // exemption follows the schema field exactly as the file manifest's
+      // does; free text elsewhere in continuity stays fully scanned.
+      const memory = v.memory;
+      if (!memory || typeof memory !== 'object' || !memory.state_assertions) return v;
+      const sa = memory.state_assertions;
+      if (!sa.artifacts || typeof sa.artifacts !== 'object') return v;
+      const maskedArtifacts = Object.fromEntries(Object.entries(sa.artifacts)
+        .map(([p, art]) => [p, art && typeof art === 'object' && !Array.isArray(art)
+          ? maskKeys(art, ['sha256']) : art]));
+      return { ...v, memory: { ...memory, state_assertions: { ...sa, artifacts: maskedArtifacts } } };
+    }
     default:
       return v;
   }

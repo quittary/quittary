@@ -204,3 +204,38 @@ test('pinning enforces key_id = fingerprint(public_pem)', () => {
     rmSync(src, { recursive: true, force: true });
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
+
+test('machine-verified digests in continuity are proof material, not scanner positives', async () => {
+  // Regression: verified-artifact sha256 digests in state_assertions tripped the
+  // raw-hex secret pattern and made verified results un-returnable by traveler.
+  // The scanner exemption follows the schema field, as the file manifest's does.
+  const src = fullProject();
+  const dst = mkdtempSync(join(tmpdir(), 'qtr-bun-mv-'));
+  try {
+    const { saveIntent, recordMachineFields } = await import('../src/qtr-continuity.mjs');
+    saveIntent(src, 'quittary', { objective: 'prove the loop', constraints: '' });
+    recordMachineFields(src, 'quittary', {
+      state_assertions: {
+        computed_at: '2027-01-02T00:00:00.000Z',
+        computed_by: 'qtr-verisurface independent verification',
+        suites: { 'unit-a': { exit: 0, at: '2027-01-02T00:00:00.000Z' } },
+        artifacts: { 'src/x.mjs': { sha256: 'ab12cd34'.repeat(8), digested_at: '2027-01-02T00:00:00.000Z' } },
+        staleness: 'current',
+      },
+    });
+    const bundlePath = join(src, 'out.qtb.json');
+    const { writeBundle } = await import('../src/qtr-bundle.mjs');
+    writeBundle(src, bundlePath, { working: true });
+    // export did not refuse; import must not refuse either
+    const res = pinnedImport(bundlePath, dst);
+    assert.equal(res.staged, true);
+    // and the digests traveled intact - proof material survives the round trip
+    const { readContinuity } = await import('../src/qtr-continuity.mjs');
+    const memory = readContinuity(dst, 'quittary');
+    assert.ok(memory.state_assertions, 'machine fields traveled');
+    assert.equal(memory.state_assertions.suites['unit-a'].exit, 0);
+  } finally {
+    rmSync(src, { recursive: true, force: true });
+    rmSync(dst, { recursive: true, force: true });
+  }
+});

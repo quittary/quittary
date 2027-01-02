@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 // qtr.mjs - the quittary CLI. One entry point for the whole product:
 //
 //   node qtr.mjs init                      seed registry + launcher + scope
@@ -830,6 +830,87 @@ switch (cmd) {
         }));
       }
     } else fail('usage: qtr scope <policy|deliverables|request|requests|decide|eval-clear> --project <id>');
+    break;
+  }
+  case 'veripack': {
+    // qtr veripack build <project-dir> [--out <run-dir>] [--overwrite]
+    //   materialize a verified workpackage from the project's verification/workpackage.json.
+    //   File contents inline or '@path' references resolved against the project dir.
+    // qtr veripack run <run-dir> [--cycles n] [--model m]
+    //   the supervision loop: confined worker sessions until ACCEPTED or budget out.
+    // qtr veripack import <run-dir> --project <id>
+    //   convert the latest signed verdict into continuity machine fields (custody-checked).
+    // qtr veripack surface <run-dir>
+    //   serve the verification surface over stdio (manual/agent wiring).
+    const VP = await import('./src/qtr-veripack.mjs');
+    const VS = await import('./src/qtr-verisurface.mjs');
+    const sub = args[0] || fail('usage: qtr veripack <build|run|import|surface> ...');
+    if (sub === 'build') {
+      const projectDir = resolve(args[1] || fail('usage: qtr veripack build <project-dir> [--out <run-dir>]'));
+      const defPath = join(projectDir, 'verification', 'workpackage.json');
+      if (!existsSync(defPath)) fail(`no verification/workpackage.json in ${projectDir} - the project does not carry verification material`);
+      const raw = JSON.parse(readFileSync(defPath, 'utf8'));
+      // resolve @-references: content strings beginning with '@' load the file
+      // at that path relative to the project dir
+      const deref = (obj) => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => {
+        if (typeof v === 'string' && v.startsWith('@')) {
+          const rel = v.slice(1);
+          if (rel.includes('..')) fail(`unsafe @-reference '${v}'`);
+          return [k, readFileSync(join(projectDir, rel), 'utf8')];
+        }
+        return [k, v];
+      }));
+      const def = { ...raw, files: deref(raw.files), tests: deref(raw.tests) };
+      // positional run-dir is accepted as the --out alias; anything further is a usage error, never silently ignored
+      const positional = args[2] && !args[2].startsWith('--') ? args[2] : null;
+      const stray = args.slice(2).filter((a) => !a.startsWith('--') && a !== positional);
+      if (stray.length) fail('unexpected arguments: ' + stray.join(' '));
+      const runDir = resolve(flag('--out') || positional || join(projectDir, 'state', 'veripack-run'));
+      const { manifest } = VP.materializeWorkpackage(def, runDir, { overwrite: has('--overwrite') });
+      out({ materialized: runDir, suites: manifest.suites, feedback: manifest.feedback });
+    } else if (sub === 'run') {
+      const runDir = resolve(args[1] || fail('usage: qtr veripack run <run-dir> [--cycles n] [--harness profile.json]'));
+      const manifestPath = join(runDir, 'workpackage-manifest.json');
+      if (!existsSync(manifestPath)) fail(`no workpackage-manifest.json in ${runDir} - build first`);
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      // the harness profile is operator configuration: --harness <file>, or
+      // state/veriharness.json in this tree. The product ships no inference
+      // defaults - the isolation doctrine is the product's vendor neutrality.
+      const harnessPath = flag('--harness')
+        ? resolve(flag('--harness'))
+        : join(ROOT, 'state', 'veriharness.json');
+      if (!existsSync(harnessPath)) fail(`no harness profile at ${harnessPath} - write one shaped {opencodeExe, model, provider} or pass --harness <file>`);
+      const harness = JSON.parse(readFileSync(harnessPath, 'utf8'));
+      const evidence = VP.runVerifiedWork({ schema: 'qtr-veripack/1', title: manifest.title }, runDir, {
+        maxCycles: flag('--cycles') ? +flag('--cycles') : 4,
+        harness,
+      });
+      out({ outcome: evidence.outcome, cycles: evidence.cycles.length });
+    } else if (sub === 'import') {
+      const runDir = resolve(args[1] || fail('usage: qtr veripack import <run-dir> --project <id>'));
+      const projectId = flag('--project') || fail('--project required');
+      const { readdirSync } = await import('node:fs');
+      const verdictDir = join(runDir, 'verdicts');
+      const verdictFiles = existsSync(verdictDir) ? readdirSync(verdictDir).filter((f) => f.startsWith('verdict-')).sort() : [];
+      if (!verdictFiles.length) fail(`no verdicts in ${runDir} - nothing to import`);
+      const artifact = JSON.parse(readFileSync(join(verdictDir, verdictFiles[verdictFiles.length - 1]), 'utf8'));
+      const manifest = JSON.parse(readFileSync(join(runDir, 'workpackage-manifest.json'), 'utf8'));
+      const fields = VP.verdictToMachineFields(artifact, { publicPem: manifest.verification_key_public });
+      // the machine writing machine fields: this is the harness itself, not a
+      // hand-typed input - recordMachineFields is the sanctioned direct path
+      const { recordMachineFields } = await import('./src/qtr-continuity.mjs');
+      const memory = recordMachineFields(ROOT, projectId, fields);
+      // audit copies: the exact machine-authored payloads, for the evidence record
+      const auditDir = join(ROOT, 'state', 'verification-imports');
+      mkdirSync(auditDir, { recursive: true });
+      const stamp = artifact.at.replace(/[:.]/g, '-');
+      writeFileSync(join(auditDir, `${projectId}-${stamp}-state-assertions.json`), JSON.stringify(fields.state_assertions, null, 2) + '\n', 'utf8');
+      writeFileSync(join(auditDir, `${projectId}-${stamp}-verdict.json`), JSON.stringify(artifact, null, 2) + '\n', 'utf8');
+      out({ imported: projectId, verdict: artifact.verdict, suites: Object.keys(fields.state_assertions.suites || {}), audit: auditDir, machine_fields: memory.state_assertions ? 'recorded' : 'absent' });
+    } else if (sub === 'surface') {
+      const runDir = resolve(args[1] || fail('usage: qtr veripack surface <run-dir>'));
+      await VS.serveSurface(runDir);
+    } else fail('usage: qtr veripack <build|run|import|surface> ...');
     break;
   }
   case 'demo': run('scripts/demo-loop.mjs', args); break;
