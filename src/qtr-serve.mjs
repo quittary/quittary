@@ -446,6 +446,40 @@ function inspectFiles(res, project, progress) {
   });
 }
 
+// The dashboard answers to both its plain loopback IP and the branded
+// loopback name. quittary.localhost resolves to 127.0.0.1 inside every modern
+// browser (hard-coded per RFC 6761 and the fetch standard - no DNS setup, no
+// network dependency) and is a secure context exactly like the bare IP, so
+// either is a valid arrival origin and both are loopback-only. The branded
+// name exists so a saved password, a session or a bookmark means the same
+// origin on every machine and after every reinstall.
+export const BRAND_HOST = 'quittary.localhost';
+const hostsFor = (port) => new Set(['127.0.0.1:' + port, BRAND_HOST + ':' + port]);
+const originsFor = (port) => new Set(['http://127.0.0.1:' + port, 'http://' + BRAND_HOST + ':' + port]);
+const validAuthority = (headers, port) => hostsFor(port).has(headers.host);
+const validOrigin = (headers, port) => originsFor(port).has(headers.origin);
+
+// Workspace identity hash for the port-reuse probe. Loopback-only and a hash
+// of the path, not the path itself - though a local process could read the
+// same path off the running server's command line regardless.
+const rootHash = (r) => {
+  try { return createHash('sha256').update(realpathSync(r)).digest('hex').slice(0, 16); }
+  catch { return 'unknown'; }
+};
+
+async function probeWorkspace(port) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 2500);
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/who`, { signal: ctrl.signal });
+    if (!res.ok) return 'foreign';
+    const body = await res.json();
+    if (!body || body.quittary !== true || typeof body.root_hash !== 'string') return 'foreign';
+    return body.root_hash;
+  } catch { return 'unreachable'; }
+  finally { clearTimeout(timer); }
+}
+
 export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = null, onUsage = reportEvent, install = createInstaller() } = {}) {
   // Optional API token: set QUITTARY_DASH_TOKEN to require the x-qtr-token
   // header on every request. Header-only: query-string tokens leak into
@@ -469,15 +503,27 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
         return;
       }
     }
+    if (url.pathname === '/api/who') {
+      // Workspace identity probe for port reuse. Unauthenticated by design:
+      // it discloses only that this is a Quittary dashboard plus a hash of
+      // the workspace path - nothing a local process couldn't learn cheaper.
+      res.setHeader('cache-control', 'no-store');
+      res.setHeader('content-type', 'application/json');
+      if (req.method !== 'GET' || req.socket.remoteAddress !== '127.0.0.1') {
+        res.writeHead(403); res.end('{}');
+        return;
+      }
+      res.end(JSON.stringify({ quittary: true, root_hash: rootHash(root) }));
+      return;
+    }
     if (url.pathname === '/api/mcp/read' || url.pathname === '/api/admin/mcp') {
       const admin = url.pathname === '/api/admin/mcp';
-      const authority = '127.0.0.1:' + server.address().port;
       res.setHeader('cache-control', 'no-store');
       res.setHeader('content-type', 'application/json');
       // The browser route needs this origin; the MCP route refuses any browser.
       if (host !== '127.0.0.1' || req.socket.remoteAddress !== '127.0.0.1' || req.method !== 'POST'
-          || req.headers.host !== authority || req.headers['content-type'] !== 'application/json'
-          || (admin ? req.headers.origin !== 'http://' + authority
+          || !validAuthority(req.headers, server.address().port) || req.headers['content-type'] !== 'application/json'
+          || (admin ? !validOrigin(req.headers, server.address().port)
             : req.headers.origin !== undefined || req.headers['x-qtr-mcp'] !== '1')) {
         res.writeHead(403); res.end('{}');
         return;
@@ -490,11 +536,10 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
       return;
     }
     if (url.pathname === '/api/admin/install-update') {
-      const authority = '127.0.0.1:' + server.address().port;
       res.setHeader('cache-control','no-store');
       res.setHeader('content-type','application/json');
-      if (host !== '127.0.0.1' || req.socket.remoteAddress !== '127.0.0.1' || req.method !== 'POST' || req.headers.host !== authority || req.headers.origin !== 'http://' + authority || req.headers['content-type'] !== 'application/json') {
-        res.writeHead(403); res.end(JSON.stringify({error:'Use the local 127.0.0.1 dashboard.'})); return;
+      if (host !== '127.0.0.1' || req.socket.remoteAddress !== '127.0.0.1' || req.method !== 'POST' || !validAuthority(req.headers, server.address().port) || !validOrigin(req.headers, server.address().port) || req.headers['content-type'] !== 'application/json') {
+        res.writeHead(403); res.end(JSON.stringify({error:'Use the local Quittary dashboard.'})); return;
       }
       const authorize = () => {
         const { user } = verifySession(loadTree(root),req.headers['x-qtr-session']);
@@ -513,9 +558,8 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
     if (url.pathname === '/api/owner-recovery') {
       res.setHeader('content-type', 'application/json');
       res.setHeader('cache-control', 'no-store');
-      const authority = '127.0.0.1:' + server.address().port;
       if (!localRecovery || req.method !== 'POST' || req.socket.remoteAddress !== '127.0.0.1'
-          || req.headers.host !== authority || req.headers.origin !== 'http://' + authority
+          || !validAuthority(req.headers, server.address().port) || !validOrigin(req.headers, server.address().port)
           || req.headers['content-type'] !== 'application/json') {
         res.writeHead(403); res.end(JSON.stringify({ error: 'Use the local Quittary window to recover this workspace.' }));
         return;
@@ -541,10 +585,9 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
       const handle = async () => {
         if (url.pathname === '/api/admin/security') {
           res.setHeader('cache-control', 'no-store');
-          const authority = '127.0.0.1:' + server.address().port;
-          if (req.method !== 'POST' || host !== '127.0.0.1' || req.headers.host !== authority
-              || req.headers.origin !== 'http://' + authority || req.headers['content-type'] !== 'application/json')
-            return { error: 'Open the local dashboard at its 127.0.0.1 address.' };
+          if (req.method !== 'POST' || host !== '127.0.0.1' || !validAuthority(req.headers, server.address().port)
+              || !validOrigin(req.headers, server.address().port) || req.headers['content-type'] !== 'application/json')
+            return { error: 'Open the local Quittary dashboard.' };
         }
         const body = await readBody(req, url.pathname === '/api/admin/intake' ? 128 * 1024 : url.pathname === '/api/admin/security' ? 4096 : Infinity);
         const tree = loadTree(root);
@@ -1253,14 +1296,44 @@ if (process.argv[1] && process.argv[1].endsWith('qtr-serve.mjs')) {
   const launch = process.argv.includes('--open');
   const recovery = (!host || host === '127.0.0.1') && process.stdin.isTTY && process.stdout.isTTY
     ? ownerRecovery(root) : null;
-  startServer(root, { port, host, recovery }).catch((err) => {
+  startServer(root, { port, host, recovery }).catch(async (err) => {
     // The launcher needs its own loopback listener, never a different app on the same port.
     if (!launch || (host && host !== '127.0.0.1') || err.code !== 'EADDRINUSE') throw err;
-    console.log(`Port ${port ?? 4173} is busy. Opening this workspace on a free local port instead.`);
+    const wanted = port ?? 4173;
+    // Something already holds the canonical port. If it is a Quittary
+    // dashboard serving THIS SAME workspace, a second server would only fork
+    // state and fragment the user's saved passwords further - open the
+    // running one and exit cleanly. Probe twice: an instance mid-shutdown can
+    // answer once and vanish, and exiting because it existed would leave the
+    // user with nothing.
+    const first = await probeWorkspace(wanted);
+    if (first !== 'unreachable' && first !== 'foreign') {
+      await new Promise((r) => setTimeout(r, 1000));
+      const second = await probeWorkspace(wanted);
+      if (first === second && second === rootHash(root)) {
+        console.log(`This workspace is already serving at http://${BRAND_HOST}:${wanted} - opening it instead of starting a second copy.`);
+        if (process.env.QUITTARY_NO_OPEN !== '1') openBrowser(`http://${BRAND_HOST}:${wanted}`);
+        process.exit(0);
+      }
+    }
+    // Otherwise the holder may be a previous instance still dying. Give the
+    // canonical port a few seconds: keeping it stable is what keeps browser
+    // passwords autofilling (managers key credentials to host AND port).
+    for (let i = 0; i < 6; i++) {
+      await new Promise((r) => setTimeout(r, 750));
+      try {
+        return await startServer(root, { port, host, recovery });
+      } catch (e2) {
+        if (e2.code !== 'EADDRINUSE') throw e2;
+      }
+    }
+    console.log(`Port ${wanted} is busy with something else. Opening this workspace on a free local port instead.`);
+    console.log(`Note: browsers save passwords per port - they will not autofill on this one. Free up port ${wanted} and restart to return to it.`);
     return startServer(root, { port: 0, host: '127.0.0.1', recovery });
   }).then((s) => {
+    if (!s) return;
     const a = s.address();
-    console.log(`quittary dashboard: http://${a.address}:${a.port}`);
+    console.log(`quittary dashboard: http://${BRAND_HOST}:${a.port} (http://127.0.0.1:${a.port} works too)`);
     if (recovery) {
       console.log('Forgot your owner password? Type recover here and press Enter.');
       const terminal = createInterface({ input: process.stdin, output: process.stdout });
@@ -1268,13 +1341,13 @@ if (process.argv[1] && process.argv[1].endsWith('qtr-serve.mjs')) {
         if (line.trim().toLowerCase() !== 'recover') return;
         try {
           const code = recovery.issue();
-          console.log(`Owner reset for http://127.0.0.1:${a.port} only. Expires in 5 minutes. Never share this code.\n${code}`);
+          console.log(`Owner reset for this local dashboard only. Expires in 5 minutes. Never share this code.\n${code}`);
         } catch { console.log('No active workspace owner is available for recovery.'); }
       });
       terminal.on('SIGINT', () => { terminal.close(); s.close(); });
       s.once('close', () => terminal.close());
     }
     if (launch && process.env.QUITTARY_NO_OPEN !== '1' && a.address === '127.0.0.1')
-      openBrowser(`http://127.0.0.1:${a.port}`);
+      openBrowser(`http://${BRAND_HOST}:${a.port}`);
   });
 }
