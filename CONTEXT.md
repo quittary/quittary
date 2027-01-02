@@ -10,7 +10,7 @@ This file is public-safe by deliberate design: the repository is public,
 so it carries product scope only — no internal machine topology, personal
 details, or local paths. Internal annex material lives outside the repo.
 
-Last updated: 2027-01-02, after the dashboard branding alignment.
+Last updated: 2027-01-02, after the 0.7.3 dashboard-coherence release.
 
 ---
 
@@ -27,7 +27,7 @@ project across machines, IDEs, and AI providers. Primary success criterion:
 The name comes from *quittance* — the legal receipt-of-discharge: the
 product is the receipt your deliverable carries.
 
-Current published state: **v0.6.2 on npm**, site at quittary.com (landing
+Current published state: **v0.7.3 on npm**, site at quittary.com (landing
 `/travelers`, API/checkout on quittary.dev), this repo is the product.
 Commercial model is settled law (recorded in the owner-local DECISIONS.md): local use free, Pro for
 licensed client deliveries, contractual not metered.
@@ -71,7 +71,7 @@ These are not slogans; they decide disputes:
 ## 4. Verification — how to prove anything
 
 ```
-node --test tests/*.test.mjs     # the full suite, ~373 tests, seconds on a healthy machine
+node --test tests/*.test.mjs     # the full suite, ~395 tests, seconds on a healthy machine
 node --test tests/<one>.test.mjs # isolation while iterating
 ```
 
@@ -80,7 +80,9 @@ the wizard batch caught a real bug (checkpoint next-action requirement)
 only because browser testing exercised the true flow. CI runs test +
 semgrep + gitleaks + a Cloudflare Workers build; all four must pass.
 Known nuisance: occasional single-test flakes under heavy parallel load;
-re-run before believing a failure.
+on Windows they present as EPERM-rename failures in fixture setup
+(antivirus locking the atomic-write tmp file), never assertion failures -
+different tests fail on identical code across runs. Re-run before believing a failure.
 
 ## 5. Hard landmines — learn from scars
 
@@ -110,9 +112,9 @@ re-run before believing a failure.
 
 | When | What |
 |---|---|
+| 2027-01-02 | **v0.7.0-0.7.3, same day** - the update channel repaired end to end (launchpad resolver, handoff race fix, content-addressed icon); questions stage individually with structured affordances, and answering actually closes them; permission asks re-sign the widened perimeter instead of recording advice; the dashboard grows the Connect-agents page, the Danger zone, dark/light/colorblind-safe themes with a moonlit night landscape, and brand coherence throughout. |
 | 2027-01-02 | **PR #23 — verified work**: Travelers carry verification workpackages; confined workers execute them; signed verdicts return into continuity. Live end-to-end proof with a real local-model worker, first-cycle acceptance, general-purpose implementations confirmed by byte inspection. Two latent bugs surfaced and fixed: scanner-vs-digest collision, BOM bricking. |
 | 2027-01-02 | **PR #22 — inception wizard batch**: seed copy, approval-pane folder picker, perimeter prefill trap fixed, structure questions render inline with answer recording, decision checkpoints write to project memory. Browser-verified end to end. |
-| (earlier) | v0.6.2: one-click self-updating dashboard, port handover, permissions editing. |
 
 ## 7. Active backlog
 
@@ -130,6 +132,12 @@ full picture; it is not in this repo by design (see the public-hygiene rule).
    The delivery-key machinery exists; integration is deliberately deferred.
    See docs/verified-work.md's residual-exposure analysis.
 3. **Test-harness parallelism flake hardening.**
+4. **Ownership transfer as a governed act** - the owner key is the workspace
+   root of trust and can never be deleted, but succession/transfer is real
+   future scope: signed, audited, never a delete button.
+5. **Agent-plugin distribution surface** - package the read-only MCP tools
+   as a self-connecting plugin for agent hosts that support plugin-carried
+   MCP servers, so connecting a project stops being a manual per-workspace dance.
 
 ## 7a. The update channel, repaired (2027-01-02)
 
