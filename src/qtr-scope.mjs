@@ -150,6 +150,82 @@ export const SKIPPABLE_BARRIERS = ['decision', 'review'];
 // quarantine, disclosure cap, seat caps can never be skipped by any mode.
 export const NEVER_BARRIERS = ['checkout', '2fa', 'suspect', 'disclosure', 'seat'];
 
+// ---- questions ----------------------------------------------------------------
+// The one question validator, shared by the signed perimeter (here) and the
+// assignment surface (qtr-assignment). Questions are how work asks the human:
+//   text       freeform answer, in the person's own words
+//   yesno      a binary answer
+//   choice     one of a declared option list
+//   permission a yes/no ask carrying a precise perimeter grant - approving it
+//              widens the signed perimeter, it does not merely record advice
+// Every kind also accepts optional elaboration text at answer time.
+export const QUESTION_KINDS = ['text', 'yesno', 'choice', 'permission'];
+
+const ABS_PATH = /^([a-zA-Z]:[\\/]|\\\\|\/)/;
+
+export function validateQuestion(q, ctx = 'question') {
+  if (!q || typeof q !== 'object' || !SLUG_PATTERN.test(q.id || '') || typeof q.text !== 'string' || !q.text.trim())
+    fail(`${ctx} entries need {id, text} with a slug id and nonblank text`);
+  if (q.text.length > 2000) fail(`${ctx} '${q.id}' text must be at most 2000 chars`);
+  const kind = q.kind === undefined ? 'text' : q.kind;
+  if (!QUESTION_KINDS.includes(kind))
+    fail(`${ctx} '${q.id}' kind must be one of ${QUESTION_KINDS.join(', ')}`);
+  if (kind === 'choice') {
+    if (!Array.isArray(q.options) || q.options.length < 2)
+      fail(`${ctx} '${q.id}' (choice) must carry at least two options`);
+    if (q.options.length > 12) fail(`${ctx} '${q.id}' options cap is 12`);
+    const seen = new Set();
+    for (const opt of q.options) {
+      if (typeof opt !== 'string' || !opt.trim() || opt.length > 200)
+        fail(`${ctx} '${q.id}' options must be nonblank strings of at most 200 chars`);
+      if (seen.has(opt)) fail(`${ctx} '${q.id}' duplicates option '${opt}'`);
+      seen.add(opt);
+    }
+  } else if (q.options !== undefined) {
+    fail(`${ctx} '${q.id}' carries options but is not kind choice`);
+  }
+  if (kind === 'permission') {
+    // The grant is the precise perimeter widening being asked for, in the
+    // manifest's own vocabulary. It is data the owner inspects before
+    // approving - vague permission prose is not a grant.
+    const g = q.grant;
+    if (!g || typeof g !== 'object' || Array.isArray(g))
+      fail(`${ctx} '${q.id}' (permission) must carry a grant object`);
+    const keys = Object.keys(g).filter((k) => g[k] !== undefined);
+    if (!keys.length) fail(`${ctx} '${q.id}' grant must ask for at least one thing`);
+    for (const k of keys) {
+      if (!['allowed_dirs', 'allowed_tools', 'network', 'paid'].includes(k))
+        fail(`${ctx} '${q.id}' grant key '${k}' is not a perimeter field`);
+    }
+    if (g.allowed_dirs !== undefined) {
+      if (!Array.isArray(g.allowed_dirs) || !g.allowed_dirs.length || g.allowed_dirs.length > 20)
+        fail(`${ctx} '${q.id}' grant.allowed_dirs must be 1-20 entries`);
+      for (const dir of g.allowed_dirs) {
+        if (typeof dir !== 'string' || !ABS_PATH.test(dir))
+          fail(`${ctx} '${q.id}' grant.allowed_dirs entries must be absolute paths`);
+        if (dir.length > 300) fail(`${ctx} '${q.id}' grant.allowed_dirs entries must be at most 300 chars`);
+      }
+    }
+    if (g.allowed_tools !== undefined) {
+      if (!Array.isArray(g.allowed_tools) || !g.allowed_tools.length || g.allowed_tools.length > 20)
+        fail(`${ctx} '${q.id}' grant.allowed_tools must be 1-20 entries`);
+      for (const t of g.allowed_tools) {
+        if (typeof t !== 'string' || !t.trim() || t.length > 100)
+          fail(`${ctx} '${q.id}' grant.allowed_tools entries must be nonblank short strings`);
+      }
+    }
+    // network/paid are widen-only flags: a grant can ask to turn them on,
+    // never off. Narrowing is a separate owner act, not a worker's ask.
+    for (const k of ['network', 'paid']) {
+      if (g[k] !== undefined && g[k] !== true)
+        fail(`${ctx} '${q.id}' grant.${k} can only ask to enable (true)`);
+    }
+  } else if (q.grant !== undefined) {
+    fail(`${ctx} '${q.id}' carries a grant but is not kind permission`);
+  }
+  return true;
+}
+
 export function validateDeliverable(d) {
   if (!d || typeof d.id !== 'string' || !SLUG_PATTERN.test(d.id))
     fail(`bad deliverable id '${d && d.id}'`);
@@ -191,10 +267,7 @@ export function validateDeliverable(d) {
   // questions: named open questions the deliverable needs answered -
   // routed to the project's admin queue like locker requests.
   if (Array.isArray(r.questions)) {
-    for (const q of r.questions) {
-      if (!q || typeof q !== 'object' || !SLUG_PATTERN.test(q.id || '') || typeof q.text !== 'string')
-        fail(`${d.id}.requires.questions entries need {id, text}`);
-    }
+    for (const q of r.questions) validateQuestion(q, `${d.id}.requires.questions`);
   }
   if (r.depends_on !== undefined) {
     if (!Array.isArray(r.depends_on)) fail(`${d.id}.requires.depends_on must be an array`);
