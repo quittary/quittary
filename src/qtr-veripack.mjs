@@ -251,6 +251,20 @@ export function verdictToMachineFields(artifact, { publicPem = null } = {}) {
   return { state_assertions, machine_diagnosis };
 }
 
+// ---- worker spawn environment ------------------------------------------------
+// The contamination guard, factored for testing: opencode discovers user-global
+// config through XDG_CONFIG_HOME, and user config can carry MCP servers and
+// tool grants that do not belong in a verified session (measured incident:
+// a smoke run inherited rogue servers from the operator's own opencode setup
+// and the worker compared both toolsets). The clean XDG home inside the run
+// dir plus the explicit OPENCODE_CONFIG are the boundary.
+
+export function workerSpawnEnv(runDir, configPath, extra = {}) {
+  const cleanXdg = join(runDir, 'clean-xdg');
+  mkdirSync(cleanXdg, { recursive: true });
+  return { ...process.env, OPENCODE_CONFIG: configPath, XDG_CONFIG_HOME: cleanXdg, ...extra };
+}
+
 // ---- the supervision loop ----------------------------------------------------
 // Minimal faithful implementation of the measured doctrine. Fresh opencode
 // session per cycle; lane persistence through the workspace; budget-capped;
@@ -286,8 +300,6 @@ export function runVerifiedWork(def, runDir, {
   const config = buildWorkerConfig(runDir, { verisurfacePath, model, provider });
   const configPath = join(runDir, 'worker-opencode-config.json');
   writeFileSync(configPath, JSON.stringify(config, null, 2) + '\n', 'utf8');
-  const cleanXdg = join(runDir, 'clean-xdg');
-  mkdirSync(cleanXdg, { recursive: true });
 
   let lastFeedback = null;
   let outcome = null;
@@ -311,7 +323,7 @@ export function runVerifiedWork(def, runDir, {
     try {
       r = spawnSync(opencodeExe, spawnArgs, {
         timeout: timeoutMs,
-        env: { ...process.env, OPENCODE_CONFIG: configPath, XDG_CONFIG_HOME: cleanXdg, ...env },
+        env: workerSpawnEnv(runDir, configPath, env),
         stdio: ['ignore', outFd, errFd],
       });
     } finally {

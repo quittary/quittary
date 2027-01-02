@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, existsSync, readdirSync, rmSync } from 'node
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
-  materializeWorkpackage, buildWorkerConfig, dispatchText, verdictToMachineFields,
+  materializeWorkpackage, buildWorkerConfig, dispatchText, verdictToMachineFields, workerSpawnEnv,
 } from '../src/qtr-veripack.mjs';
 import { layoutOf } from '../src/qtr-verisurface.mjs';
 
@@ -121,4 +121,16 @@ test('verdict conversion refuses when custody is requested but missing', () => {
   // without a pinned key, conversion proceeds - the operator's custody choice
   const fields = verdictToMachineFields(artifact);
   assert.equal(fields.state_assertions.suites['unit-x'].exit, 0);
+});
+
+test('spawn env is the contamination boundary - no user-global config leaks in', (t) => {
+  // Measured incident: a smoke run inherited rogue MCP servers from the
+  // operator's user-level opencode config, and the worker session showed both
+  // toolsets. The clean XDG home + explicit OPENCODE_CONFIG are the guard.
+  const dir = tempRun(t);
+  const env = workerSpawnEnv(dir, join(dir, 'worker-opencode-config.json'));
+  assert.equal(env.OPENCODE_CONFIG, join(dir, 'worker-opencode-config.json'), 'the confined config is the only config');
+  assert.equal(env.XDG_CONFIG_HOME, join(dir, 'clean-xdg'), 'config discovery is pinned inside the run dir');
+  assert.ok(existsSync(env.XDG_CONFIG_HOME), 'the clean home exists (opencode discovers nothing there)');
+  assert.deepEqual(readdirSync(env.XDG_CONFIG_HOME), [], 'and it is empty - nothing user-global can leak');
 });
