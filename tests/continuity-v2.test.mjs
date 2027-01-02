@@ -344,3 +344,61 @@ test('MCP tool identifiers stay hyphenless (harmony-format model transport)', (t
     assert.match(name, /^quittary_[a-z_]+$/, `tool name '${name}' must be lowercase-underscore, no hyphens`);
   }
 });
+
+
+import { machineSectionsHtml, continuitySummary, DASH_CLIENT } from '../src/qtr-dash-continuity.mjs';
+
+const escPassthrough = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function dashFixture() {
+  return {
+    objective: 'Ship it', next: 'Run the verifier', latest: null,
+    state_assertions: {
+      computed_by: 'core04-verify/1.0', computed_at: '2027-01-01T00:00:00Z',
+      suites: { all: { exit: 0, at: '2027-01-01T00:00:00Z' } },
+      artifacts: { 'src/a.mjs': { sha256: 'abcdef0123456789abcdef', digested_at: '2027-01-01T00:00:00Z' } },
+      staleness: 'current', reverify: 'run tests again',
+    },
+    action_failure: { species: 'claim-payload-prose', at: '2027-01-01T01:00:00Z', verbatim_fragment: '{"filePath":', infrastructure_accident: true },
+    machine_diagnosis: { source: 'verifier', at: '2027-01-01T01:00:00Z', verbatim: 'claim entry missing sha256' },
+  };
+}
+
+test('dashboard renders machine sections after the next action (placement doctrine)', () => {
+  globalThis.esc = escPassthrough;
+  const c = dashFixture();
+  const html = machineSectionsHtml(c);
+  assert.match(html, /Verified state \(machine-computed\)/);
+  assert.match(html, /suite all: PASS/);
+  assert.match(html, /1 verified artifact/);
+  assert.match(html, /sha256:abcdef0123456789/);
+  assert.match(html, /Last action failure \(machine-detected\)/);
+  assert.match(html, /claim-payload-prose/);
+  assert.match(html, /accident of mechanism, not refusal/);
+  assert.match(html, /Machine diagnosis \(verbatim\)/);
+  const full = continuitySummary(c);
+  assert.ok(full.indexOf('nextstep') < full.indexOf('Verified state'), 'machine sections render after the next action');
+  assert.ok(full.indexOf('Verified state') < full.indexOf('Latest checkpoint'), 'machine sections render before checkpoint facts');
+});
+
+test('dashboard machine sections: staleness warns, superseded diagnosis hides, content is escaped', () => {
+  globalThis.esc = escPassthrough;
+  const stale = machineSectionsHtml({
+    state_assertions: {
+      computed_by: 'x', computed_at: 't',
+      suites: { all: { exit: 1, at: 't' } }, artifacts: {},
+      staleness: 'writes-after-verification',
+    },
+    machine_diagnosis: { source: 's', at: 't', verbatim: '<script>alert(1)</script>', superseded: true },
+  });
+  assert.match(stale, /Verified state is stale/);
+  assert.match(stale, /FAIL \(exit 1\)/);
+  assert.ok(!stale.includes('Machine diagnosis'), 'superseded diagnosis hidden');
+  assert.ok(!stale.includes('<script>'), 'no raw injection');
+  const inj = machineSectionsHtml({ action_failure: { species: '<b>x</b>', at: 't' } });
+  assert.ok(!inj.includes('<b>x</b>'), 'species text escaped');
+});
+
+test('DASH_CLIENT inlines the machine-sections renderer (page dependency)', () => {
+  assert.match(DASH_CLIENT, /function machineSectionsHtml/, 'machineSectionsHtml must be inlined or continuitySummary breaks in the page');
+});
