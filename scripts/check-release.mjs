@@ -160,6 +160,10 @@ for (const route of routes) assert.ok(read(assets, assetName(route)).trim(), `Em
 for (const action of ['init', 'serve --open']) {
   assert.ok(home.includes(`npx quittary@${release.version} ${action}`), `Missing setup command: ${action}`);
 }
+// The launch strip and the edition ledger must advertise THIS release -
+// the strip drifted a full version behind at 0.7.2 because nothing checked.
+assert.ok(home.includes(`>v${release.version} <span data-shipped=`), `Launch strip still advertises a different version than ${release.version}`);
+assert.ok(home.includes(`<b>v${release.version}</b>`), `Missing edition ledger entry for v${release.version}`);
 assert.ok(!home.includes('quittary-setup.bat'), 'Do not promote the unsigned Windows batch download');
 assert.ok(home.includes('href="/quittary-setup.sh"'), 'Missing optional shell installer');
 // Launchpad doctrine, superseding the pinned-installer doctrine: installers
