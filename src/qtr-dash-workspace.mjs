@@ -12,6 +12,7 @@ import { SECURITY_HTML } from './qtr-dash-security.mjs';
 
 const icon = (paths) => `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">${paths}</svg>`;
 export const ICONS = {
+  plug: icon('<circle cx="7" cy="7" r="3"/><circle cx="17" cy="17" r="3"/><path d="M9.5 9.5l5 5"/>'),
   home: icon('<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-6h4v6"/>'),
   folder: icon('<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>'),
   ticket: icon('<path d="M4 7h16v3a2 2 0 000 4v3H4v-3a2 2 0 000-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/>'),
@@ -28,13 +29,16 @@ export const ICONS = {
   out: icon('<path d="M10 5H5v14h5M15 8l4 4-4 4m4-4H9"/>'),
 };
 
+// The circular golden-hour badge - the canonical small-format brand face,
+// byte-identical to the site favicon and the desktop icon artwork.
+const BRANDMARK = '<img class="brandmark" alt="" width="28" height="28" src="data:image/png;base64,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">';
 const LOGO = '<svg aria-hidden="true" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h11l6 6v13H6z"/><path d="M17 3v6h6"/><circle cx="13.5" cy="15.5" r="4"/><path d="M16 18l5 6"/></svg>';
 
 // The golden-hour field-guide landscape - the public brand identity
 // (brand/quittary-cover.svg) carried into the dashboard. No embedded text:
 // the wordmark beside it is the dashboards own. Derived, not copied, so
 // the cover can evolve independently.
-export const LANDSCAPE = "<svg class=\"landscape\" aria-hidden=\"true\" viewBox=\"0 0 1200 400\" preserveAspectRatio=\"xMidYMid slice\"><defs>\n    <linearGradient id=\"lq-sky\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">\n      <stop stop-color=\"#f6c56d\"/><stop offset=\".46\" stop-color=\"#ffe6ad\"/><stop offset=\"1\" stop-color=\"#fff3d2\"/>\n    </linearGradient>\n    <linearGradient id=\"lq-road\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">\n      <stop stop-color=\"#ffe6a1\"/><stop offset=\"1\" stop-color=\"#f4b33e\"/>\n    </linearGradient>\n    <path id=\"lq-fir\" d=\"M-3 0V-17H-32L-16-43H-26L-12-66H-20L0-106L20-66H12L26-43H16L32-17H3V0Z\"/>\n    <g id=\"lq-grove\"><use href=\"#lq-fir\" transform=\"translate(0 2) scale(.48)\"/><use href=\"#lq-fir\" transform=\"translate(20 0) scale(.82)\"/><use href=\"#lq-fir\" transform=\"translate(45 6) scale(.55)\"/><use href=\"#lq-fir\" transform=\"translate(66 0) scale(1.09)\"/><use href=\"#lq-fir\" transform=\"translate(94 0) scale(.7)\"/><use href=\"#lq-fir\" transform=\"translate(115 4) scale(.4)\"/></g>\n    <path id=\"lq-bird\" d=\"M-14-5Q-5-6 0 2Q5-5 14-4Q4-2 0 7Q-6-3-14-5Z\"/>\n  </defs>\n  <rect width=\"1200\" height=\"400\" fill=\"url(#lq-sky)\"/>\n  <circle cx=\"930\" cy=\"137\" r=\"92\" fill=\"#ffdb87\"/><circle cx=\"930\" cy=\"137\" r=\"76\" fill=\"#f49a2a\"/>\n  <g fill=\"#fff4d5\">\n    <path d=\"M0 73H71Q102 49 134 70Q144 43 191 54Q214 24 257 54Q283 53 300 72H350Q372 73 376 79H0Z\"/>\n    <path d=\"M0 107H188Q214 91 234 101Q256 82 282 102H319L337 108H0ZM1025 69H1058Q1073 46 1104 54Q1128 24 1172 54H1200V71H1025Z\"/>\n    <path d=\"M954 123Q985 121 1001 113Q1026 105 1046 116Q1080 93 1116 111H1200V125H954Z\"/>\n  </g>\n  <g fill=\"#265247\"><use href=\"#lq-bird\" transform=\"translate(331 113) rotate(-13) scale(.9)\"/><use href=\"#lq-bird\" transform=\"translate(370 94) rotate(-6) scale(.65)\"/><use href=\"#lq-bird\" transform=\"translate(377 128) rotate(8) scale(.5)\"/></g>\n  <path fill=\"#b5c2a2\" d=\"M0 166L89 117 176 193 258 150 336 217 402 199 500 229 553 209 640 235 730 204 760 214 807 197 841 206 912 149 991 197 1140 116 1200 143V400H0Z\"/>\n  <path fill=\"#739989\" d=\"M0 183L100 147 138 166 229 94 356 207 412 191 482 246 570 225 662 263 791 198 832 218 893 184 946 203 1050 98 1200 242V400H0Z\"/>\n  <path fill=\"#fff3d0\" d=\"M163 146L229 94 297 155 248 130 228 150 213 131ZM979 170L1050 98 1120 165 1073 141 1058 155 1033 132Z\"/>\n  <path fill=\"#487767\" d=\"M0 106L122 198 162 178 289 238 341 210 475 260 522 246 652 279 781 217 843 235 942 191 1003 217 1126 148 1200 192V400H0Z\"/>\n  <path fill=\"#2e604e\" d=\"M0 207Q108 166 255 240T581 276Q681 248 810 270T1088 211L1200 170V400H0Z\"/>\n  <g fill=\"#2e604e\"><use href=\"#lq-grove\" transform=\"translate(38 221) scale(.67)\"/><use href=\"#lq-grove\" transform=\"translate(1017 263) scale(.52)\"/><use href=\"#lq-grove\" transform=\"translate(859 283) scale(.33)\"/></g>\n  <path fill=\"#1f4c3e\" d=\"M0 244Q122 202 321 281Q451 328 639 271Q737 240 900 289L1200 195V400H0Z\"/>\n  <g fill=\"#1f4c3e\"><use href=\"#lq-grove\" transform=\"translate(105 267) scale(.65)\"/><use href=\"#lq-grove\" transform=\"translate(241 294) scale(.49)\"/><use href=\"#lq-grove\" transform=\"translate(346 306) scale(.29)\"/><use href=\"#lq-grove\" transform=\"translate(967 290) scale(.78)\"/></g>\n  <path fill=\"#13382f\" d=\"M0 230Q129 253 288 320T676 321Q812 270 966 285T1200 251V400H0Z\"/>\n  <g fill=\"#13382f\"><use href=\"#lq-grove\" transform=\"translate(-32 274) scale(1.65)\"/><use href=\"#lq-grove\" transform=\"translate(113 305) scale(.96)\"/><use href=\"#lq-grove\" transform=\"translate(248 349) scale(.66)\"/><use href=\"#lq-grove\" transform=\"translate(894 302) scale(.58)\"/><use href=\"#lq-grove\" transform=\"translate(996 316) scale(1.17)\"/><use href=\"#lq-grove\" transform=\"translate(1065 311) scale(1.84)\"/></g>\n  <path fill=\"url(#lq-road)\" d=\"M643 259C727 260 737 273 628 284C483 298 511 307 661 326C824 347 826 370 747 400H471C666 367 754 362 603 339C454 316 422 295 613 282C709 275 715 265 643 259Z\"/></svg>";
+export const LANDSCAPE = "<svg class=\"landscape\" aria-hidden=\"true\" viewBox=\"0 0 1200 400\" preserveAspectRatio=\"xMidYMid slice\"><defs>\n    <linearGradient id=\"lq-sky\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">\n      <stop stop-color=\"#f6c56d\"/><stop offset=\".46\" stop-color=\"#ffe6ad\"/><stop offset=\"1\" stop-color=\"#fff3d2\"/>\n    </linearGradient>\n    <linearGradient id=\"lq-road\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">\n      <stop stop-color=\"#ffe6a1\"/><stop offset=\"1\" stop-color=\"#f4b33e\"/>\n    </linearGradient>\n    <path id=\"lq-fir\" d=\"M-3 0V-17H-32L-16-43H-26L-12-66H-20L0-106L20-66H12L26-43H16L32-17H3V0Z\"/>\n    <g id=\"lq-grove\"><use href=\"#lq-fir\" transform=\"translate(0 2) scale(.48)\"/><use href=\"#lq-fir\" transform=\"translate(20 0) scale(.82)\"/><use href=\"#lq-fir\" transform=\"translate(45 6) scale(.55)\"/><use href=\"#lq-fir\" transform=\"translate(66 0) scale(1.09)\"/><use href=\"#lq-fir\" transform=\"translate(94 0) scale(.7)\"/><use href=\"#lq-fir\" transform=\"translate(115 4) scale(.4)\"/></g>\n    <path id=\"lq-bird\" d=\"M-14-5Q-5-6 0 2Q5-5 14-4Q4-2 0 7Q-6-3-14-5Z\"/>\n  </defs>\n  <rect width=\"1200\" height=\"400\" fill=\"url(#lq-sky)\"/><g class=\"lq-stars\" fill=\"#eef4ff\"><circle cx=\"88\" cy=\"42\" r=\"1.6\"/><circle cx=\"180\" cy=\"88\" r=\"1.2\"/><circle cx=\"255\" cy=\"30\" r=\"1.9\"/><circle cx=\"340\" cy=\"66\" r=\"1.3\"/><circle cx=\"430\" cy=\"38\" r=\"1.5\"/><circle cx=\"520\" cy=\"82\" r=\"1.1\"/><circle cx=\"600\" cy=\"28\" r=\"1.7\"/><circle cx=\"690\" cy=\"60\" r=\"1.2\"/><circle cx=\"770\" cy=\"36\" r=\"1.5\"/><circle cx=\"850\" cy=\"70\" r=\"1.1\"/><circle cx=\"1030\" cy=\"40\" r=\"1.6\"/><circle cx=\"1110\" cy=\"86\" r=\"1.2\"/><circle cx=\"1156\" cy=\"30\" r=\"1.8\"/><circle cx=\"40\" cy=\"110\" r=\"1.2\"/><circle cx=\"480\" cy=\"110\" r=\"1\"/><circle cx=\"740\" cy=\"104\" r=\"1.2\"/></g>\n  <circle class=\"lq-sunhalo\" cx=\"930\" cy=\"137\" r=\"92\" fill=\"#ffdb87\"/><circle class=\"lq-suncore\" cx=\"930\" cy=\"137\" r=\"76\" fill=\"#f49a2a\"/><g class=\"lq-craters\" fill=\"#c3cedd\"><circle cx=\"908\" cy=\"118\" r=\"11\"/><circle cx=\"948\" cy=\"151\" r=\"8\"/><circle cx=\"927\" cy=\"160\" r=\"5\"/><circle cx=\"952\" cy=\"112\" r=\"6\"/></g>\n  <g class=\"lq-clouds\" fill=\"#fff4d5\">\n    <path d=\"M0 73H71Q102 49 134 70Q144 43 191 54Q214 24 257 54Q283 53 300 72H350Q372 73 376 79H0Z\"/>\n    <path d=\"M0 107H188Q214 91 234 101Q256 82 282 102H319L337 108H0ZM1025 69H1058Q1073 46 1104 54Q1128 24 1172 54H1200V71H1025Z\"/>\n    <path d=\"M954 123Q985 121 1001 113Q1026 105 1046 116Q1080 93 1116 111H1200V125H954Z\"/>\n  </g>\n  <g class=\"lq-birds\" fill=\"#265247\"><use href=\"#lq-bird\" transform=\"translate(331 113) rotate(-13) scale(.9)\"/><use href=\"#lq-bird\" transform=\"translate(370 94) rotate(-6) scale(.65)\"/><use href=\"#lq-bird\" transform=\"translate(377 128) rotate(8) scale(.5)\"/></g>\n  <path class=\"lq-m1\" fill=\"#b5c2a2\" d=\"M0 166L89 117 176 193 258 150 336 217 402 199 500 229 553 209 640 235 730 204 760 214 807 197 841 206 912 149 991 197 1140 116 1200 143V400H0Z\"/>\n  <path class=\"lq-m2\" fill=\"#739989\" d=\"M0 183L100 147 138 166 229 94 356 207 412 191 482 246 570 225 662 263 791 198 832 218 893 184 946 203 1050 98 1200 242V400H0Z\"/>\n  <path class=\"lq-snow\" fill=\"#fff3d0\" d=\"M163 146L229 94 297 155 248 130 228 150 213 131ZM979 170L1050 98 1120 165 1073 141 1058 155 1033 132Z\"/>\n  <path class=\"lq-m3\" fill=\"#487767\" d=\"M0 106L122 198 162 178 289 238 341 210 475 260 522 246 652 279 781 217 843 235 942 191 1003 217 1126 148 1200 192V400H0Z\"/>\n  <path class=\"lq-m4\" fill=\"#2e604e\" d=\"M0 207Q108 166 255 240T581 276Q681 248 810 270T1088 211L1200 170V400H0Z\"/>\n  <g class=\"lq-m4\" fill=\"#2e604e\"><use href=\"#lq-grove\" transform=\"translate(38 221) scale(.67)\"/><use href=\"#lq-grove\" transform=\"translate(1017 263) scale(.52)\"/><use href=\"#lq-grove\" transform=\"translate(859 283) scale(.33)\"/></g>\n  <path class=\"lq-m5\" fill=\"#1f4c3e\" d=\"M0 244Q122 202 321 281Q451 328 639 271Q737 240 900 289L1200 195V400H0Z\"/>\n  <g class=\"lq-m5\" fill=\"#1f4c3e\"><use href=\"#lq-grove\" transform=\"translate(105 267) scale(.65)\"/><use href=\"#lq-grove\" transform=\"translate(241 294) scale(.49)\"/><use href=\"#lq-grove\" transform=\"translate(346 306) scale(.29)\"/><use href=\"#lq-grove\" transform=\"translate(967 290) scale(.78)\"/></g>\n  <path class=\"lq-m6\" fill=\"#13382f\" d=\"M0 230Q129 253 288 320T676 321Q812 270 966 285T1200 251V400H0Z\"/>\n  <g class=\"lq-m6\" fill=\"#13382f\"><use href=\"#lq-grove\" transform=\"translate(-32 274) scale(1.65)\"/><use href=\"#lq-grove\" transform=\"translate(113 305) scale(.96)\"/><use href=\"#lq-grove\" transform=\"translate(248 349) scale(.66)\"/><use href=\"#lq-grove\" transform=\"translate(894 302) scale(.58)\"/><use href=\"#lq-grove\" transform=\"translate(996 316) scale(1.17)\"/><use href=\"#lq-grove\" transform=\"translate(1065 311) scale(1.84)\"/></g>\n  <path fill=\"url(#lq-road)\" d=\"M643 259C727 260 737 273 628 284C483 298 511 307 661 326C824 347 826 370 747 400H471C666 367 754 362 603 339C454 316 422 295 613 282C709 275 715 265 643 259Z\"/></svg>";
 
 export const ART = '<svg class="art" aria-hidden="true" viewBox="0 0 264 224" fill="none" stroke-linejoin="round" stroke-linecap="round">'
   + '<defs><pattern id="qDots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#eac581" opacity=".25"/></pattern></defs>'
@@ -51,7 +55,7 @@ const view = (id, body) => `<section id="view-${id}" class="view" hidden>${body}
 const fold = (id, title) => `<details class="card"><summary>${title}</summary><div id="${id}"></div></details>`;
 
 export const SIGNIN_HTML = `<div id="signin" class="signin" hidden><main class="signin-box">
-<div class="signin-art">${LANDSCAPE}<div class="brand"><span>Quittary</span></div></div>
+<div class="signin-art">${LANDSCAPE}<div class="brand"><a class="wordmark" href="https://quittary.com" target="_blank" rel="noreferrer">Quittary</a></div></div>
 <form id="loginform">
 <h1>Sign in</h1>
 <label for="lu">Username</label><input id="lu" name="username" autocomplete="username" required>
@@ -117,18 +121,26 @@ const appVersion = JSON.parse(readFileSync(new URL('../package.json', import.met
 export const SHELL_HTML = `<div id="shell" class="shell" hidden>
 <a class="skip" href="#main">Skip to content</a>
 <aside class="rail" id="rail">
-<div class="brand">${LOGO}<span>Quittary</span></div>
+<div class="brand">${BRANDMARK}<a class="wordmark" href="https://quittary.com" target="_blank" rel="noreferrer" title="quittary.com">Quittary</a></div>
 <button type="button" class="iconbtn menu-toggle" id="menubtn" aria-expanded="false" aria-controls="railnav" aria-label="Menu">${ICONS.menu}</button>
 <div id="railnav">
 <nav aria-label="Workspace">${[['home', 'Home', 'home'], ['projects', 'Projects', 'folder'], ['travelers', 'Travelers', 'ticket'], ['activity', 'Activity', 'clock'], ['security', 'Security', 'settings']].map(navButton).join('')}</nav>
 <div class="manage"><button type="button" class="navbtn" id="managebtn" aria-expanded="false" aria-controls="managenav"><span>Manage</span>${ICONS.chevron}</button>
-<nav id="managenav" aria-label="Manage" hidden>${[['usage', 'Usage', 'chart'], ['access', 'People &amp; access', 'people'], ['locker', 'Tools and permissions', 'box'], ['admin', 'Administration', 'settings']].map(navButton).join('')}</nav></div>
+<nav id="managenav" aria-label="Manage" hidden>${[['usage', 'Usage', 'chart'], ['access', 'People &amp; access', 'people'], ['locker', 'Tools and permissions', 'box'], ['agents', 'Connect agents', 'plug'], ['admin', 'Administration', 'settings']].map(navButton).join('')}</nav></div>
 <div class="release-info"><span>Quittary <b id="appversion">${appVersion}</b></span>
 <button type="button" id="checkversion" aria-describedby="versionnote" title="Contact the public npm registry only when clicked">Check for updates</button>
 <small id="versionnote" role="status"></small>
 <button type="button" id="installupdate" hidden>Install update</button>
 <div id="installresult" role="status"></div>
 <details id="updateguide" hidden><summary>Manual update instructions</summary><p>Save drafts. Stop the dashboard and back up the workspace, including state and metrics. Keep the original project folders. In the original workspace, with Node 22+ and npm, run:</p><code id="updatecmd"></code><p>Use this command for future launches. Check your projects and latest checkpoint. To roll back, stop it and use the previous launcher. Never run init to update.</p><span id="updatedocs"></span></details></div>
+<details class="displayprefs" id="displayprefs"><summary>Display</summary>
+<div class="dp-body" role="group" aria-label="Display preferences">
+<label><input type="radio" name="dp-theme" value="system"> System</label>
+<label><input type="radio" name="dp-theme" value="light"> Light</label>
+<label><input type="radio" name="dp-theme" value="dark"> Dark</label>
+<label><input type="checkbox" id="dp-cb"> Colorblind-safe colors</label>
+</div></details>
+<nav class="reslinks" aria-label="Resources"><a href="https://quittary.com/howto" target="_blank" rel="noreferrer">Guide</a><a href="https://quittary.com/privacy" target="_blank" rel="noreferrer">Privacy</a><a href="https://quittary.com/accessibility" target="_blank" rel="noreferrer">Accessibility</a><a href="https://ko-fi.com/quittary" target="_blank" rel="noreferrer" title="Support Quittary on Ko-fi">Support</a></nav>
 <p class="keyhint"><kbd>Ctrl</kbd> <kbd>K</kbd> find a project</p>
 <div class="who"><span class="avatar" id="avatar"></span><div><b id="whoname"></b><small id="whorole"></small></div>
 <button type="button" class="iconbtn" id="signoutbtn" aria-label="Sign out" title="Sign out">${ICONS.out}</button></div>
@@ -175,6 +187,26 @@ ${view('locker', `${head('Which tools exist and who holds them', 'Tools and perm
 <div><label for="lkcap">Capability</label><input id="lkcap" placeholder="shell, network-read" required></div></div>
 <label class="check"><input type="checkbox" id="lkorg"> Offer to the whole organization</label>
 <div class="row"><button type="submit" class="btn dark">Declare tool</button><span id="lkmsg" class="msg" role="status"></span></div></form><div id="locker"></div>`)}
+${view('agents', `${head('Read-only memory for agents', 'Connect agents')}
+<div class="card"><h2>What an agent can read</h2><p class="lead">Quittary speaks MCP - the Model Context Protocol. An agent you approve can read this workspace's saved memory: what a project is for, what has been tried, what is next. It cannot change anything. Every tool is read-only by design.</p>
+<div class="mcptools">
+<div class="mcptool"><code>quittary_resume</code><span>The project's goal, original intent, constraints, latest checkpoint, blocker and next step - the brief a fresh session starts from.</span></div>
+<div class="mcptool"><code>quittary_decisions</code><span>Up to five recent active decisions with reasons, and five failed approaches, so the work is not repeated or relitigated.</span></div>
+<div class="mcptool"><code>quittary_evaluate_project</code><span>A structured read of the saved project before planning - original vs current goal, reported work, blockers. Not independent verification.</span></div>
+<div class="mcptool"><code>quittary_interrupt</code><span>Before an action, the agent checks it against the evaluation and the recorded next step. Read-only advice, not enforcement.</span></div>
+<div class="mcptool"><code>quittary_discover</code><span>Starts a connection request. Nothing is shared until you approve the matching code here in the dashboard.</span></div>
+</div></div>
+<div class="card"><h2>How connecting works</h2><p class="lead">You approve each connection yourself, per project, and access expires on its own.</p>
+<ol class="plainlist">
+<li>In your editor or agent client, point the agent at this project with <code>qtr mcp --project</code> or the client's MCP settings.</li>
+<li>The agent calls <code>quittary_discover</code>, which shows it a short code.</li>
+<li>Open the project here, unfold <b>Connect an agent</b>, and approve only the code your editor is showing. A fresh authenticator code is required once two-factor is on.</li>
+</ol>
+<p class="msg">Access lasts up to ten minutes and covers one project. Stop it early from the same place, or when switching projects.</p></div>
+<div class="card"><h2>The boundaries, honestly</h2><p class="lead">Read-only means read-only: there is no MCP tool that writes a checkpoint, changes a scope or touches a file. Writes stay in the audited paths - the CLI and this dashboard - where they belong.</p>
+<p class="msg">Two things to know: results the agent reads are sent to its provider under that provider's terms, not ours. And MCP memory is what the record says - it is evidence about the work, not proof the work happened.</p>
+<p class="msg">The full tool reference lives at <a href="https://quittary.com/mcp" target="_blank" rel="noreferrer">quittary.com/mcp</a>.</p></div>
+`)}
 ${view('admin', `${head('People and settings', 'Administration')}
 <p id="admmsg" class="msg" role="status"></p>
 <div class="card"><h2>People</h2><div id="users"></div>
@@ -184,6 +216,19 @@ ${view('admin', `${head('People and settings', 'Administration')}
 <div><label for="nc">Access level</label><select id="nc"><option>viewer</option><option>operator</option><option>admin</option><option>master</option></select></div></div>
 <div class="row"><button type="submit" class="btn dark">Add user</button></div></form></details></div>
 <div class="card"><h2>Who is working</h2><div id="tprojects"></div></div>
+<div class="card dangerzone"><h2>Danger zone</h2>
+<p class="lead">Destructive acts live here, away from everyday controls. Each one asks you to type the name back, so a stray click cannot cost you. Nothing here touches files on disk, and every act is recorded in the signed audit trail.</p>
+<details><summary>Remove a project from this workspace</summary>
+<p class="msg">The folder on disk is never touched. Assignments end, live checkouts and tool grants are revoked, and the audit chain keeps a record that this happened. Re-enrolling the folder later starts a fresh project.</p>
+<div class="form-grid"><div data-nodirty><label for="dz-project">Project</label><select id="dz-project"></select></div>
+<div data-nodirty><label for="dz-project-type">Type the project id back to confirm</label><input id="dz-project-type" autocomplete="off" spellcheck="false"></div></div>
+<div class="row"><button type="button" class="btn bad" id="dz-project-go" disabled>Remove project</button><span id="dz-project-msg" class="msg" role="status"></span></div></details>
+<details><summary>Remove a person or model</summary>
+<p class="msg">Their access ends immediately, sessions included. The account record stays - marked removed, with who did it and when - because the audit trail must keep attesting what they did while active. Nothing is erased.</p>
+<div class="form-grid"><div data-nodirty><label for="dz-user">Account</label><select id="dz-user"></select></div>
+<div data-nodirty><label for="dz-user-type">Type the user id back to confirm</label><input id="dz-user-type" autocomplete="off" spellcheck="false"></div></div>
+<div class="row"><button type="button" class="btn bad" id="dz-user-go" disabled>Remove account</button><span id="dz-user-msg" class="msg" role="status"></span></div></details>
+<p class="msg dz-note">You cannot remove your own account, and the owner’s account can never be removed: the owner key is this workspace’s root of trust, and without it nothing could be verified or signed. Handing a whole workspace to someone else is an ownership transfer, not a deletion - it is not built yet.</p></div>
 <form class="card" id="goalform"><h2>Session goal</h2><label for="intent">What are you working toward today?</label><input id="intent" maxlength="500" required>
 <div class="row"><button type="submit" class="btn">Record goal</button><button type="button" class="link" data-add>Find projects in a folder</button><span id="intentmsg" class="msg" role="status"></span></div></form>`)}
 ${view('add', `${head('Enroll a local folder', 'Add project')}
@@ -663,7 +708,7 @@ export async function checkVersion() {
     const parts = current.split('.').map(Number);
     const delta = version.split('.').map((n, i) => Number(n) - parts[i]).find(n => n !== 0);
     note.textContent = delta > 0 ? 'Version ' + version + ' available. ' : delta < 0 ? 'Installed build is ahead of npm.' : 'Up to date. Latest public version: ' + version + '.';
-    if (!(delta < 0) && isOwner() && STATUS?.viewer_clearance === 'owner' && location.hostname === '127.0.0.1') {
+    if (!(delta < 0) && isOwner() && STATUS?.viewer_clearance === 'owner' && ['127.0.0.1', 'quittary.localhost'].includes(location.hostname)) {
       install.textContent = delta > 0 ? 'Install update' : 'Install a local copy';
       install.hidden = false;
       install.onclick = () => installUpdate(version);
@@ -933,8 +978,47 @@ export function wireFeedback() {
   };
 }
 
+// Display preferences live in cookies rather than localStorage for one reason:
+// the server reads them while composing the page, so the right theme is there
+// in the very first paint - no flash of the wrong colors, ever. Applying them
+// live is just attribute juggling, since every theme rule keys off the html
+// element's data attributes. System-following needs no listener here: with no
+// attribute set, the css media query tracks the os on its own.
+export function wireDisplayPrefs() {
+  const box = $('displayprefs');
+  if (!box) return;
+  const radios = [...box.querySelectorAll('input[name=dp-theme]')];
+  const cb = $('dp-cb');
+  const readCookie = (name) => {
+    const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  };
+  const writeCookie = (name, value) => {
+    if (value) document.cookie = name + '=' + value + ';path=/;max-age=31536000;SameSite=Strict';
+    else document.cookie = name + '=;path=/;max-age=0;SameSite=Strict';
+  };
+  const apply = () => {
+    const theme = readCookie('qtr-theme');
+    const root = document.documentElement;
+    if (theme === 'dark' || theme === 'light') root.setAttribute('data-theme', theme);
+    else root.removeAttribute('data-theme');
+    if (readCookie('qtr-cb') === '1') root.setAttribute('data-cb', '');
+    else root.removeAttribute('data-cb');
+    const effective = theme || 'system';
+    for (const r of radios) r.checked = r.value === effective;
+    cb.checked = readCookie('qtr-cb') === '1';
+  };
+  for (const r of radios) r.onchange = () => {
+    writeCookie('qtr-theme', r.value === 'system' ? '' : r.value);
+    apply();
+  };
+  cb.onchange = () => { writeCookie('qtr-cb', cb.checked ? '1' : ''); apply(); };
+  apply();
+}
+
 export function boot() {
   wireFeedback();
+  wireDisplayPrefs();
   document.addEventListener('click', onClick);
   document.addEventListener('input', (e) => {
     if (e.target.matches('input,textarea,select') && !e.target.closest('[data-nodirty],#signin')) e.target.setAttribute('data-dirty', '');
@@ -1038,6 +1122,7 @@ export function boot() {
 }
 
 export const WORKSPACE_CLIENT = [
+  wireDisplayPrefs,
   $, esc, paint, clean, request, api, dlFile, signout, humanize, ago, isOwner, isManager, projectList, title, touched, byRecent,
   closedProject, cardReasons, boardGroups, projectProgress, projectCard, progressSummary, boardHtml, heroHtml, alertHtml, renderHome, matches, renderProjects, renderActivity, renderShell, render, showMenu,
   showManage, clearOpenStatus, startOpenStatus, go, addProject, slugFrom, load, showSignin, login, onClick, tryExample, onKey, submitProject, scanFolder, toggleBrowse, browseNav, wireFeedback, boot, checkVersion, installUpdate, restartUpdate,

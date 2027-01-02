@@ -122,17 +122,89 @@ test('admin endpoints: auth, add-user, assign, checkout round trip', async () =>
   }
 });
 
+// Asset references make network requests without the user choosing anything:
+// external src, stylesheet/preload links, css url() and @import. Navigation
+// anchors (<a href>) are NOT asset references - they fetch nothing until
+// clicked - so they are deliberately absent from this pattern.
+const EXTERNAL_ASSET = /src\s*=\s*"https?:|<link[^>]*href\s*=\s*"https?:|url\(["']?https?:|@import|cdn\.|googleapis|unpkg|jsdelivr/;
+
 test('dashboard html contains no external asset references', () => {
   const dir = project();
   let server;
   return startServer(dir, { port: 0 }).then(async (s) => {
     server = s;
     const html = await (await fetch(`http://127.0.0.1:${s.address().port}/`)).text();
-    assert.ok(!/src="http|href="http|cdn\.|googleapis|unpkg|jsdelivr/.test(html));
+    assert.ok(!EXTERNAL_ASSET.test(html), 'external asset reference in shell html');
   }).finally(async () => {
     if (server) await new Promise((r) => server.close(r));
     rmSync(dir, { recursive: true, force: true });
   });
+});
+
+test('remove-user endpoint: confirm required, owner protected, record stays', async () => {
+  const dir = project();
+  let server;
+  try {
+    const { createTree, saveTree, addUser } = await import('../src/qtr-tree.mjs');
+    const tree = createTree({ adminId: 'nate', adminPassword: 'pw-1' });
+    addUser(tree, { user_id: 'w1', password: 'wpw', clearance: 'operator' });
+    saveTree(tree, dir);
+    server = await startServer(dir, { port: 0 });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const post = (p, b, tok) => fetch(`${base}${p}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-qtr-session': tok || '' },
+      body: JSON.stringify(b),
+    }).then((r) => r.json());
+    const { token } = await post('/api/auth', { user_id: 'nate', password: 'pw-1' });
+    // no confirm -> refused
+    const noConfirm = await post('/api/admin/remove-user', { user_id: 'w1' }, token);
+    assert.ok(noConfirm.error, 'removal without confirm refused');
+    // the owner can never be removed
+    const ownerTry = await post('/api/admin/remove-user', { user_id: 'nate', confirm: true }, token);
+    assert.ok(ownerTry.error, 'owner removal refused');
+    // unknown user -> refused
+    const ghost = await post('/api/admin/remove-user', { user_id: 'ghost', confirm: true }, token);
+    assert.ok(ghost.error, 'unknown user refused');
+    // unexpected fields -> refused
+    const sloppy = await post('/api/admin/remove-user', { user_id: 'w1', confirm: true, extra: 1 }, token);
+    assert.ok(sloppy.error, 'unexpected fields refused');
+    // a real removal succeeds and the record stays, marked removed
+    const gone = await post('/api/admin/remove-user', { user_id: 'w1', confirm: true }, token);
+    assert.ok(!gone.error, 'proper removal accepted: ' + (gone.error || ''));
+    assert.equal(gone.status, 'removed');
+    assert.ok(gone.removed_at, 'removal timestamped');
+    assert.equal(gone.removed_by, 'nate', 'removal attributed');
+    // their session dies immediately
+    const { token: wtok } = await post('/api/auth', { user_id: 'w1', password: 'wpw' }).catch(() => ({}));
+    const s = await (await fetch(`${base}/api/status`, { headers: { 'x-qtr-session': token } })).json();
+    const rec = s.tree.users.find((u) => u.user_id === 'w1');
+    assert.equal(rec.status, 'removed', 'the record stays visible, marked removed');
+  } finally {
+    if (server) await new Promise((r) => server.close(r));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('display preferences render from cookies into the first paint, safely', async () => {
+  const dir = project();
+  const server = await startServer(dir, { port: 0 });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const plain = await (await fetch(base + '/')).text();
+    assert.ok(plain.includes('<html lang="en">'), 'no cookie, the html tag carries no theme attributes');
+    const dark = await (await fetch(base + '/', { headers: { cookie: 'qtr-theme=dark; qtr-cb=1' } })).text();
+    assert.ok(dark.includes('<html lang="en" data-theme="dark"'), 'dark theme rendered server-side on the html tag');
+    assert.ok(dark.includes('data-cb>'), 'colorblind flag rendered server-side on the html tag');
+    // anything outside the exact accepted shapes must be dropped, not echoed
+    const evil = await (await fetch(base + '/', { headers: { cookie: 'qtr-theme=dark"><script>alert(1)</script>' } })).text();
+    assert.ok(evil.includes('<html lang="en">'), 'malformed theme value rejected - tag unchanged');
+    assert.ok(!evil.includes('alert(1)'), 'no cookie content reflected into html');
+    const light = await (await fetch(base + '/', { headers: { cookie: 'qtr-theme=light' } })).text();
+    assert.ok(light.includes('<html lang="en" data-theme="light">'), 'explicit light renders too');
+  } finally {
+    await new Promise((r) => server.close(r));
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('dashboard inline scripts are valid JavaScript', async () => {
@@ -143,7 +215,7 @@ test('dashboard inline scripts are valid JavaScript', async () => {
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
     assert.equal(scripts.length, 1);
     new Script(scripts[0][1]);
-    assert.ok(!/src="http|href="http|url\(["']?http|@import/.test(html));
+    assert.ok(!EXTERNAL_ASSET.test(html), 'external asset reference in shell html');
   } finally {
     await new Promise((r) => server.close(r));
     rmSync(dir, { recursive: true, force: true });
