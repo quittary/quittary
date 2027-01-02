@@ -158,6 +158,7 @@ export async function inceptScanFolder() {
   out.innerHTML = '<div class="card flat"><h3>What was read</h3>'
     + (rows || '<p class="msg">No well-known project documents found in that folder.</p>')
     + (r.omitted && r.omitted.length ? '<p class="msg">' + esc(r.omitted.length) + ' file(s) left out by the safety rules.</p>' : '')
+    + '<p class="msg">Nothing is filled in yet - reading never writes. This evidence travels with the instruction you can copy on the next pane, so an agent you already use can draft the structure from it. You stay the editor either way.</p>'
     + '</div>';
 }
 

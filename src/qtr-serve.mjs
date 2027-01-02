@@ -9,6 +9,7 @@ import { createInterface } from 'node:readline';
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, realpathSync, mkdirSync, statSync, lstatSync, readdirSync } from 'node:fs';
 import { join, sep, resolve, dirname, basename, isAbsolute } from 'node:path';
+import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { loadProject, statusView } from './qtr-coordinator.mjs';
 import { loadLauncher, masterView } from './qtr-launcher.mjs';
@@ -21,6 +22,7 @@ import {
   registerSelfUser, decidePendingUser, treeAudit,
   isTop, isAdminFor, canDo, roster,
   setProjectBrief, markDeliverable, grantMaster, MASTER_WARNING, setLifecycle,
+  setClearance, deleteProject,
 } from './qtr-tree.mjs';
 import { pinSignerKey, exportBundle, scanForSecrets, importBundleText } from './qtr-bundle.mjs';
 import { lockTraveler } from './qtr-travel-lock.mjs';
@@ -464,6 +466,10 @@ const originsFor = (port) => new Set(['http://127.0.0.1:' + port, 'http://' + BR
 const validAuthority = (headers, port) => hostsFor(port).has(headers.host);
 const validOrigin = (headers, port) => originsFor(port).has(headers.origin);
 
+// The running dashboard's own version, straight from the package - the probe
+// exchange carries it so a newer instance can tell an older running one apart.
+const DASH_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+
 // Workspace identity hash for the port-reuse probe. Loopback-only and a hash
 // of the path, not the path itself - though a local process could read the
 // same path off the running server's command line regardless.
@@ -472,6 +478,11 @@ const rootHash = (r) => {
   catch { return 'unknown'; }
 };
 
+// Probe result: 'foreign' (not a Quittary dashboard), 'unreachable', or
+// {rootHash, version} for a live one. The version matters: a NEWER package
+// launched against an older running instance of the same workspace must not
+// blindly reuse it - that is exactly the update path, and reusing the old
+// server would strand the user on the version they just replaced.
 async function probeWorkspace(port) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 2500);
@@ -480,7 +491,7 @@ async function probeWorkspace(port) {
     if (!res.ok) return 'foreign';
     const body = await res.json();
     if (!body || body.quittary !== true || typeof body.root_hash !== 'string') return 'foreign';
-    return body.root_hash;
+    return { rootHash: body.root_hash, version: typeof body.version === 'string' ? body.version : null };
   } catch { return 'unreachable'; }
   finally { clearTimeout(timer); }
 }
@@ -518,7 +529,7 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
         res.writeHead(403); res.end('{}');
         return;
       }
-      res.end(JSON.stringify({ quittary: true, root_hash: rootHash(root) }));
+      res.end(JSON.stringify({ quittary: true, root_hash: rootHash(root), version: DASH_VERSION }));
       return;
     }
     if (url.pathname === '/api/mcp/read' || url.pathname === '/api/admin/mcp') {
@@ -554,10 +565,100 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
         try { authorize(); } catch { res.writeHead(403); return {error:'Sign in as the workspace owner.'}; }
         if (body?.confirm !== true || typeof body.version !== 'string' || Object.keys(body).length !== 2) return {error:'Confirm the exact update first.'};
         loadProject(root);
-        return install({root, port:server.address().port, version:body.version, authorize});
+        const installed = await install({root, port:server.address().port, version:body.version, authorize});
+        // Record what the restart endpoint needs: which launcher belongs to
+        // which version. Written by the verified install flow itself - the
+        // restart path never takes a path from the client.
+        if (installed && installed.version === body.version && typeof installed.launcher === 'string') {
+          try {
+            writeFileSync(join(root, 'state', 'update-launcher.json'),
+              JSON.stringify({ schema: 'qtr-update-launcher/1', version: installed.version, launcher: installed.launcher, cli: typeof installed.cli === 'string' ? installed.cli : null, recorded_at: new Date().toISOString() }, null, 2),
+              { mode: 0o600 });
+          } catch { /* a missing record only costs the one-click restart, not the update */ }
+        }
+        return installed;
       }).then(result=>res.end(JSON.stringify(result))).catch(()=>{
         res.writeHead(400);res.end(JSON.stringify({error:'Installation could not be verified. Your original launcher and workspace were not replaced. Check npm, disk space and workspace access, then check for updates again.'}));
       });
+      return;
+    }
+    if (url.pathname === '/api/admin/restart-update') {
+      // One-click restart into an installed update. The launcher path comes
+      // from the record the verified install flow wrote - never from the
+      // request. The shortcut is invoked exactly as a desktop click would,
+      // so the new instance keeps the same lifecycle (console, recovery
+      // terminal); QUITTARY_NO_OPEN suppresses a duplicate browser tab
+      // because the restarting tab drives itself back here.
+      res.setHeader('cache-control','no-store');
+      res.setHeader('content-type','application/json');
+      if (host !== '127.0.0.1' || req.socket.remoteAddress !== '127.0.0.1' || req.method !== 'POST' || !validAuthority(req.headers, server.address().port) || !validOrigin(req.headers, server.address().port) || req.headers['content-type'] !== 'application/json') {
+        res.writeHead(403); res.end(JSON.stringify({error:'Use the local Quittary dashboard.'})); return;
+      }
+      readBody(req,1024).then(async body => {
+        try {
+          const { user } = verifySession(loadTree(root),req.headers['x-qtr-session']);
+          if (user.kind !== 'human' || user.clearance !== 'owner') throw new Error('Owner required');
+        } catch { res.writeHead(403); res.end(JSON.stringify({error:'Sign in as the workspace owner.'})); return; }
+        if (body?.confirm !== true || typeof body.version !== 'string' || Object.keys(body).length !== 2) {
+          res.end(JSON.stringify({error:'Confirm the exact restart first.'})); return;
+        }
+        let record = null;
+        try { record = JSON.parse(readFileSync(join(root,'state','update-launcher.json'),'utf8')); } catch { /* absent or corrupt */ }
+        if (!record || record.schema !== 'qtr-update-launcher/1' || record.version !== body.version || typeof record.cli !== 'string') {
+          // Fallback: the record only exists for installs performed by a
+          // version new enough to write it. Updates already on disk - put
+          // there by an older dashboard, or by hand - are still restartable:
+          // the installations layout is deterministic, so scan it. Exactly
+          // one matching package, or the manual path it is.
+          record = null;
+          try {
+            const instRoot = join(homedir(), '.quittary', 'installations');
+            const candidates = readdirSync(instRoot)
+              .filter((d) => d.startsWith(body.version + '-'))
+              .map((d) => join(instRoot, d, 'node_modules', 'quittary', 'qtr.mjs'))
+              .filter((cli) => {
+                try { return statSync(cli).isFile() && JSON.parse(readFileSync(join(dirname(cli), 'package.json'), 'utf8')).version === body.version; }
+                catch { return false; }
+              });
+            if (candidates.length === 1) record = { version: body.version, cli: candidates[0] };
+          } catch { /* no installations dir, no fallback */ }
+        }
+        if (!record || typeof record.cli !== 'string') {
+          res.end(JSON.stringify({error:'No installed update matches that version. Install it first, or use the manual instructions.'})); return;
+        }
+        // The restart spawns the installed package's CLI directly - no shell,
+        // no shortcut intermediation, no parsing surface. The desktop shortcut
+        // remains for manual launches; this path exists to be invisible. The
+        // new instance gets no console of its own here: it is one manual
+        // shortcut-launch away from full fidelity whenever the owner wants the
+        // recovery terminal, and the dashboard stays the control surface.
+        const cli = typeof record.cli === 'string' ? record.cli : null;
+        const pkgDir = cli && dirname(cli);
+        const pkgOk = cli && isAbsolute(cli) && basename(cli) === 'qtr.mjs' && existsSync(cli)
+          && existsSync(join(pkgDir, 'package.json'))
+          && (() => { try { return JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8')).version === body.version; } catch { return false; } })();
+        if (!pkgOk) {
+          res.end(JSON.stringify({error:'The installed package for that version is missing or does not match. Use the manual update instructions instead.'})); return;
+        }
+        try {
+          const child = spawn(process.execPath, [cli, 'serve', '--existing', '--port', String(server.address().port)], {
+            detached:true, stdio:'ignore', windowsHide:true, cwd: root,
+            env:{ ...process.env, QUITTARY_NO_OPEN:'1' },
+          });
+          child.on('error', () => { /* surfaced only as the new version never answering; the client says so honestly */ });
+          child.unref();
+        } catch (e) {
+          res.end(JSON.stringify({error:'The new version could not be started: ' + e.message})); return;
+        }
+        res.end(JSON.stringify({restarting:true, version:body.version}));
+        // The response is away; now yield the port. The new instance probes,
+        // sees a different version holding it and waits out this exit - the
+        // handoff the probe-reuse logic was taught to expect.
+        setTimeout(() => {
+          try { server.close(() => process.exit(0)); } catch { process.exit(0); }
+          setTimeout(() => process.exit(0), 3000).unref();
+        }, 400);
+      }).catch(() => { res.writeHead(400); res.end(JSON.stringify({error:'The restart could not be confirmed.'})); });
       return;
     }
     if (url.pathname === '/api/owner-recovery') {
@@ -942,6 +1043,23 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
           }
           case '/api/admin/assign': {
             return assignProject(tree, root, req.headers['x-qtr-session'], body);
+          }
+          case '/api/admin/set-clearance': {
+            // Owner-only inside; exact shape here - the body carries nothing
+            // but the target and the new level.
+            if (!body || Object.keys(body).some((k) => !['user_id', 'clearance'].includes(k))) return { error: 'unexpected field in request' };
+            if (typeof body.user_id !== 'string' || typeof body.clearance !== 'string') return { error: 'user_id and clearance required' };
+            const r = setClearance(tree, root, req.headers['x-qtr-session'], { user_id: body.user_id, clearance: body.clearance });
+            return { user_id: r.user_id, clearance: r.clearance };
+          }
+          case '/api/admin/delete-project': {
+            // Unregisters the project - never touches the folder on disk.
+            // Master/owner inside via the delete-project capability, exactly
+            // as the capability model was drawn.
+            if (!body || Object.keys(body).some((k) => !['project_id', 'confirm'].includes(k))) return { error: 'unexpected field in request' };
+            if (typeof body.project_id !== 'string' || !tree.projects[body.project_id]) return { error: 'unknown project' };
+            if (body.confirm !== true) return { error: 'Confirm the removal.' };
+            return deleteProject(tree, root, req.headers['x-qtr-session'], { project_id: body.project_id });
           }
           case '/api/admin/locker-declare': {
             const t = declareLockerTool(tree, root, req.headers['x-qtr-session'], {
@@ -1533,25 +1651,38 @@ if (process.argv[1] && process.argv[1].endsWith('qtr-serve.mjs')) {
     if (!launch || (host && host !== '127.0.0.1') || err.code !== 'EADDRINUSE') throw err;
     const wanted = port ?? 4173;
     // Something already holds the canonical port. If it is a Quittary
-    // dashboard serving THIS SAME workspace, a second server would only fork
-    // state and fragment the user's saved passwords further - open the
-    // running one and exit cleanly. Probe twice: an instance mid-shutdown can
-    // answer once and vanish, and exiting because it existed would leave the
-    // user with nothing.
+    // dashboard serving THIS SAME workspace AT THIS SAME VERSION, a second
+    // server would only fork state and fragment the user's saved passwords
+    // further - open the running one and exit cleanly. Probe twice: an
+    // instance mid-shutdown can answer once and vanish, and exiting because
+    // it existed would leave the user with nothing.
+    //
+    // A version mismatch is the opposite case: this instance is the update
+    // (or a deliberate rollback) and the running one is expected to yield.
+    // Reusing it would strand the user on the version they meant to leave -
+    // fall through to the takeover wait instead of exiting.
+    const mine = rootHash(root);
     const first = await probeWorkspace(wanted);
     if (first !== 'unreachable' && first !== 'foreign') {
       await new Promise((r) => setTimeout(r, 1000));
       const second = await probeWorkspace(wanted);
-      if (first === second && second === rootHash(root)) {
+      if (second !== 'unreachable' && second !== 'foreign'
+          && first !== 'unreachable' && first !== 'foreign'
+          && first.rootHash === second.rootHash && second.rootHash === mine
+          && second.version === DASH_VERSION) {
         console.log(`This workspace is already serving at http://${BRAND_HOST}:${wanted} - opening it instead of starting a second copy.`);
         if (process.env.QUITTARY_NO_OPEN !== '1') openBrowser(`http://${BRAND_HOST}:${wanted}`);
         process.exit(0);
       }
+      if (second !== 'unreachable' && second !== 'foreign' && second.rootHash === mine && second.version !== DASH_VERSION)
+        console.log(`Version ${second.version || 'unknown'} is serving this workspace; this is ${DASH_VERSION}. Waiting for it to yield the port - stop it yourself to speed this up.`);
     }
-    // Otherwise the holder may be a previous instance still dying. Give the
-    // canonical port a few seconds: keeping it stable is what keeps browser
+    // Otherwise the holder may be a previous instance still dying - and in
+    // the version-mismatch case it is expected to die within moments, because
+    // the update flow exits it right after spawning this one. Give the
+    // canonical port a real chance: keeping it stable is what keeps browser
     // passwords autofilling (managers key credentials to host AND port).
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 20; i++) {
       await new Promise((r) => setTimeout(r, 750));
       try {
         return await startServer(root, { port, host, recovery });

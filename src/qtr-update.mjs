@@ -183,8 +183,9 @@ export function createInstaller({ home = homedir(), get = download, unpack = ins
       await backup(workspace,saved);
       authorize();
       // A custom home (tests) must never reach the personal desktop.
-      const path = await launcher(dir,workspace,port,join(pkg,'qtr.mjs'),desktop ?? (home === homedir() ? null : dir),authorize);
-      return {version, launcher:path, backup:saved};
+      const cli = join(pkg,'qtr.mjs');
+      const path = await launcher(dir,workspace,port,cli,desktop ?? (home === homedir() ? null : dir),authorize);
+      return {version, launcher:path, backup:saved, cli};
     } catch (err) {
       if (dir) await rm(dir,{recursive:true,force:true}).catch(()=>{});
       throw err;

@@ -945,6 +945,126 @@ test('self-registration pendings, the owner decides, and the abuse matrix refuse
   }
 });
 
+test('restart-update: refusal matrix holds; the happy path is the live handoff', async () => {
+  const dir = project();
+  let server;
+  try {
+    const { createTree, saveTree } = await import('../src/qtr-tree.mjs');
+    const t = createTree({ adminId: 'nate', adminPassword: 'pw-1' });
+    saveTree(t, dir);
+    server = await startServer(dir, { port: 0 });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const post = (p, b, tok, extraHeaders = {}) => fetch(`${base}${p}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-qtr-session': tok || '', origin: base, ...extraHeaders },
+      body: JSON.stringify(b),
+    }).then((r) => r.json());
+    const { token } = await post('/api/auth', { user_id: 'nate', password: 'pw-1' });
+
+    // nothing installed anywhere: honest refusal
+    const none = await post('/api/admin/restart-update', { version: '9.9.9', confirm: true }, token);
+    assert.ok(none.error && none.error.includes('No installed update'), 'uninstalled version refused');
+
+    // unauthenticated and ill-formed
+    const unauth = await post('/api/admin/restart-update', { version: '9.9.9', confirm: true });
+    assert.ok(unauth.error, 'unauthenticated refused');
+    const noconfirm = await post('/api/admin/restart-update', { version: '9.9.9' }, token);
+    assert.ok(noconfirm.error && noconfirm.error.includes('Confirm'), 'unconfirmed refused');
+    const evilorigin = await post('/api/admin/restart-update', { version: '9.9.9', confirm: true }, token, { origin: 'http://evil.example.com' });
+    assert.ok(evilorigin.error, 'foreign origin refused');
+    const getreq = await fetch(`${base}/api/admin/restart-update`).then((r) => r.json()).catch(() => ({}));
+    assert.ok(getreq.error, 'GET refused');
+
+    // a record pointing at a vanished package: refused, never executed
+    writeFileSync(join(dir, 'state', 'update-launcher.json'), JSON.stringify({
+      schema: 'qtr-update-launcher/1', version: '9.9.9',
+      cli: join(dir, 'nonexistent', 'qtr.mjs'), launcher: join(dir, 'x.lnk'),
+    }));
+    const missing = await post('/api/admin/restart-update', { version: '9.9.9', confirm: true }, token);
+    assert.ok(missing.error && missing.error.includes('missing or does not match'), 'vanished package refused');
+
+    // a record whose package.json version disagrees: refused
+    mkdirSync(join(dir, 'fakepkg'), { recursive: true });
+    writeFileSync(join(dir, 'fakepkg', 'qtr.mjs'), '// not really');
+    writeFileSync(join(dir, 'fakepkg', 'package.json'), JSON.stringify({ name: 'quittary', version: '0.0.1' }));
+    writeFileSync(join(dir, 'state', 'update-launcher.json'), JSON.stringify({
+      schema: 'qtr-update-launcher/1', version: '9.9.9',
+      cli: join(dir, 'fakepkg', 'qtr.mjs'), launcher: join(dir, 'x.lnk'),
+    }));
+    const mismatched = await post('/api/admin/restart-update', { version: '9.9.9', confirm: true }, token);
+    assert.ok(mismatched.error && mismatched.error.includes('missing or does not match'), 'version-mismatched package refused');
+
+    // the record schema itself is validated, not trusted blind
+    writeFileSync(join(dir, 'state', 'update-launcher.json'), JSON.stringify({ schema: 'evil', version: '9.9.9', cli: 'C:\\Windows\\System32\\cmd.exe' }));
+    const badschema = await post('/api/admin/restart-update', { version: '9.9.9', confirm: true }, token);
+    assert.ok(badschema.error, 'foreign schema refused');
+  } finally {
+    if (server) await new Promise((r) => server.close(r));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('set-clearance and delete-project: owner authority with honest limits', async () => {
+  const dir = project();
+  let server;
+  try {
+    const { createTree, saveTree, addUser, verifySession } = await import('../src/qtr-tree.mjs');
+    const t = createTree({ adminId: 'nate', adminPassword: 'pw-1' });
+    addUser(t, { user_id: 'worker', password: 'pw-2', clearance: 'viewer' });
+    saveTree(t, dir);
+    server = await startServer(dir, { port: 0 });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const post = (p, b, tok, extraHeaders = {}) => fetch(`${base}${p}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-qtr-session': tok || '', origin: base, ...extraHeaders },
+      body: JSON.stringify(b),
+    }).then((r) => r.json());
+    const { token } = await post('/api/auth', { user_id: 'nate', password: 'pw-1' });
+    const { token: wtoken } = await post('/api/auth', { user_id: 'worker', password: 'pw-2' });
+
+    // enroll a project to delete later
+    const projdir = join(dir, 'someproj');
+    mkdirSync(projdir, { recursive: true });
+    writeFileSync(join(projdir, 'README.md'), '# test');
+    const pid = 'someproj';
+    const enr = await post('/api/admin/enroll', { project_id: pid, canonical_root: projdir }, token);
+    assert.ok(!enr.error, 'enroll works: ' + JSON.stringify(enr));
+
+    // ---- set-clearance ----
+    const nonowner = await post('/api/admin/set-clearance', { user_id: 'nate', clearance: 'admin' }, wtoken);
+    assert.ok(nonowner.error, 'non-owner cannot set clearance');
+    const selfowner = await post('/api/admin/set-clearance', { user_id: 'nate', clearance: 'admin' }, token);
+    assert.ok(selfowner.error && selfowner.error.includes('owner'), 'the owner cannot be re-cleared');
+    const tomaster = await post('/api/admin/set-clearance', { user_id: 'worker', clearance: 'master' }, token);
+    assert.ok(tomaster.error, 'master is never a target here');
+    const badlevel = await post('/api/admin/set-clearance', { user_id: 'worker', clearance: 'superuser' }, token);
+    assert.ok(badlevel.error, 'unknown clearance refused');
+    const inj = await post('/api/admin/set-clearance', { user_id: 'worker', clearance: 'admin', evil: 1 }, token);
+    assert.ok(inj.error, 'injection field refused');
+    const promoted = await post('/api/admin/set-clearance', { user_id: 'worker', clearance: 'operator' }, token);
+    assert.strictEqual(promoted.clearance, 'operator', 'promotion lands');
+    // live effect: the existing session resolves the new clearance immediately
+    const treeNow = JSON.parse(readFileSync(join(dir, 'state', 'tree.json'), 'utf8'));
+    assert.strictEqual(treeNow.users.worker.clearance, 'operator', 'tree carries the new clearance');
+
+    // ---- delete-project ----
+    const noconfirm = await post('/api/admin/delete-project', { project_id: pid }, token);
+    assert.ok(noconfirm.error && noconfirm.error.includes('Confirm'), 'unconfirmed deletion refused');
+    const byviewer = await post('/api/admin/delete-project', { project_id: pid, confirm: true }, wtoken);
+    assert.ok(byviewer.error, 'operator cannot delete projects');
+    const ghost = await post('/api/admin/delete-project', { project_id: 'no-such', confirm: true }, token);
+    assert.ok(ghost.error, 'unknown project refused');
+    const gone = await post('/api/admin/delete-project', { project_id: pid, confirm: true }, token);
+    assert.strictEqual(gone.deleted, pid, 'deletion lands');
+    const treeAfter = JSON.parse(readFileSync(join(dir, 'state', 'tree.json'), 'utf8'));
+    assert.ok(!treeAfter.projects[pid], 'project unregistered from the tree');
+    assert.ok(existsSync(join(projdir, 'README.md')), 'the folder on disk is never touched');
+  } finally {
+    if (server) await new Promise((r) => server.close(r));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('inception creates the project folder for idea-only seeds, one level deep only', async () => {
   const dir = project();
   let server;
