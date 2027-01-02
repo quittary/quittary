@@ -60,6 +60,7 @@ export const SIGNIN_HTML = `<div id="signin" class="signin" hidden><main class="
 <button type="submit" class="btn gold">Sign in</button>
 <p id="lmsg" class="msg bad" role="alert"></p>
 <p id="loginstatus" class="msg" role="status"></p>
+<details class="signin-help"><summary>Trouble signing in?</summary><p>This address is Quittary's permanent home - it never changes again. If your browser saved your sign-in at the old numeric address, it will not offer it here: browsers keep passwords per exact address. Type it once more and save it for this address.</p><p>Lost the password entirely? The workspace owner can reset it from the Quittary terminal - type <b>recover</b> there and press Enter.</p></details>
 <button type="button" class="btn" id="forgot" hidden>Forgot password?</button>
 <p class="msg signin-register">No account yet? <button type="button" class="link" id="showregister">Create one</button> - the workspace owner approves new accounts.</p>
 </form>
