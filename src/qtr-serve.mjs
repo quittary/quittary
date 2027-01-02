@@ -42,6 +42,7 @@ import { readContinuity, saveIntent, checkpoint, syncBrief, nextStep, localBrief
 import { DASH_CLIENT } from './qtr-dash-continuity.mjs';
 import { DASH_STYLE } from './qtr-dash-style.mjs';
 import { createInstaller } from './qtr-update.mjs';
+import { ensureLaunchpad } from './qtr-launchpad.mjs';
 import { ICONS, ART, SIGNIN_HTML, SHELL_HTML, WORKSPACE_CLIENT } from './qtr-dash-workspace.mjs';
 import { PROJECT_CLIENT } from './qtr-dash-project.mjs';
 import { MANAGE_CLIENT } from './qtr-dash-manage.mjs';
@@ -496,6 +497,30 @@ async function probeWorkspace(port) {
   finally { clearTimeout(timer); }
 }
 
+// Launchpad self-healing: the one place the missing-shortcut silence dies.
+// Every serve of the canonical end-user workspace re-ensures the resolver and
+// the constant shortcut - install, update, or plain daily launch all repair.
+// Hard gates: only the canonical workspace (tests and dev trees never write
+// to anyone's desktop), only when not opted out, always fire-and-forget -
+// a shortcut that cannot be written must never cost the dashboard itself.
+function healLaunchpad(root) {
+  if (process.env.QUITTARY_NO_LAUNCHPAD === '1') return;
+  try {
+    const home = join(homedir(), '.quittary');
+    const canonical = realpathSync(join(home, 'workspace'));
+    if (realpathSync(root) !== canonical) return;
+  } catch { return; }
+  ensureLaunchpad({ home: join(homedir(), '.quittary'), workspace: root })
+    .then((evidence) => {
+      const actions = evidence.shortcuts.filter((s) => s.action && s.action !== 'current');
+      if (actions.length || evidence.swept.length) {
+        console.log('launchpad: ' + actions.map((a) => a.action + ' shortcut').join(', ')
+          + (evidence.swept.length ? ' - retired ' + evidence.swept.length + ' obsolete versioned shortcut(s)' : ''));
+      }
+    })
+    .catch(() => { /* repair is a background courtesy, never a serving cost */ });
+}
+
 export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = null, onUsage = reportEvent, install = createInstaller() } = {}) {
   // Optional API token: set QUITTARY_DASH_TOKEN to require the x-qtr-token
   // header on every request. Header-only: query-string tokens leak into
@@ -620,7 +645,11 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
                 try { return statSync(cli).isFile() && JSON.parse(readFileSync(join(dirname(cli), 'package.json'), 'utf8')).version === body.version; }
                 catch { return false; }
               });
-            if (candidates.length === 1) record = { version: body.version, cli: candidates[0] };
+            // Same-version installs are fungible for restart purposes - the
+// scan only needs A valid package of the exact version. (Multiple can
+// exist: the setup installer and the in-dashboard update both write the
+// installations layout.) Deterministic order keeps the choice stable.
+if (candidates.length >= 1) record = { version: body.version, cli: candidates.sort()[0] };
           } catch { /* no installations dir, no fallback */ }
         }
         if (!record || typeof record.cli !== 'string') {
@@ -1608,7 +1637,7 @@ export function startServer(root, { port = 4173, host = '127.0.0.1', recovery = 
   });
   return new Promise((resolvePromise, reject) => {
     server.once('error', reject);
-    server.listen(port, host, () => resolvePromise(server));
+    server.listen(port, host, () => { healLaunchpad(root); resolvePromise(server); });
   });
 }
 
