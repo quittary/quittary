@@ -22,8 +22,8 @@
 <a class="skip" href="#main">Skip to content</a>
 <aside class="launch" aria-label="Latest release">
 <div class="wrap">
-<strong><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0l2.1 7 6.4-3.5-3.5 6.4L24 12l-7 2.1 3.5 6.4-6.4-3.5L12 24l-2.1-7-6.4 3.5L7 14.1 0 12l7-2.1-3.5-6.4L9.9 7z"/></svg>v0.7.2 <span data-shipped="2027-01-02T16:55:22.738Z">is available</span></strong>
-<span class="launch-detail">An answer now ends the question: staged questions close when answered, and permission asks re-sign the perimeter they widen.</span>
+<strong><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0l2.1 7 6.4-3.5-3.5 6.4L24 12l-7 2.1 3.5 6.4-6.4-3.5L12 24l-2.1-7-6.4 3.5L7 14.1 0 12l7-2.1-3.5-6.4L9.9 7z"/></svg>v0.7.3 <span data-shipped="2027-01-02T16:55:22.738Z">is available</span></strong>
+<span class="launch-detail">The dashboard becomes itself: one-click install finally visible, agents explained, a danger zone, and dark mode under a night sky.</span>
 <a href="#update">Update Quittary <span aria-hidden="true">&rarr;</span></a>
 </div>
 </aside>
@@ -142,6 +142,12 @@
 <h2 id="shipped-title">What we&rsquo;ve shipped</h2>
 <ol>
 <li>
+<div class="edition"><b>v0.7.3</b><time datetime="2027-01-02">Jan 2, 2027</time></div>
+<div><h3>You can finally click install.</h3>
+<p>One-click install has existed since 0.3.4, and almost no one has ever seen the button: it revealed itself only on the bare-ip address, while the launcher opens the branded quittary.localhost origin - so the canonical arrival hid it from exactly the people it was for. Both loopback names now count. The rest of this release is the dashboard growing into itself. A Connect agents page explains the MCP tools for the first time anywhere you would think to look: what each one can read, how approval works, and the boundary that matters - read-only means read-only, because writes belong to the audited paths. Destructive acts move into a Danger zone behind type-the-name-back confirmation; removing a person is possible at all for the first time - the machinery existed with nothing wired to it - and the copy is plain about what can never be removed: your own account, and the owner key that anchors the workspace's trust. The dashboard also becomes yours: dark and light themes following your system unless you say otherwise, colorblind-safe signal colors, and preferences that ride a cookie so the right theme is in the very first paint. In dark mode the sign-in landscape turns to night - the moon where the sun was, stars out, the road home still warm-lit. And the header finally carries the real badge, the wordmark links home, and the guide, privacy, accessibility and support pages sit one click away in the rail.</p>
+<div class="release-links"><a href="#update">Update an existing workspace</a><a href="https://github.com/quittary/quittary/releases/tag/v0.7.3">Read the v0.7.3 release notes</a></div></div>
+</li>
+<li>
 <div class="edition"><b>v0.7.2</b><time datetime="2027-01-02">Jan 2, 2027</time></div>
 <div><h3>An answer now ends the question.</h3>
 <p>Questions waiting on the human arrived as one undifferentiated blob - literally: object-shaped questions rendered as [object Object], and answering one wrote a note that changed nothing, so the question went on blocking its step forever. Questions now stage individually, in the shape they actually are: yes-or-no, a choice among the alternatives the evidence named, or freeform in your own words, with optional detail on any structured pick. Answering closes the question - it leaves the step's waiting list in the same signed act that records your answer, so answered questions stop blocking and every future agent brief carries what you decided. Permission asks are no longer advice: the step declares exactly what access it needs, you inspect the precise consequence - the directories, the tools, the network flag - and approving re-signs the widened perimeter rather than recording a yes the machine cannot act on. Refusing closes the question too, and the refusal stays on the record. Also in this release: the desktop icon now actually changes when the artwork does - Windows had been caching the first icon it ever saw, keyed by a file path that never changed even when the picture did.</p>
@@ -180,7 +186,7 @@
 <li>
 <div class="edition"><b>v0.5.0</b><time datetime="2027-01-02">Jan 2, 2027</time></div>
 <div><h3>Watch the machinery work.</h3>
-<p>The supervision measurements are no longer something you take on faith. Run <code>npx quittary@0.7.2 supervise --demo</code> with Node.js 22 or later: the production control loop classifies a worker's accident deaths at the action boundary, retries them without consuming the worker budget and closes only when the machine acceptance check passes - in seconds, in a temporary workspace, no setup. The worker is a scripted recording of measured failure modes and says so; the supervision is the shipping code path. Artifacts are preserved for inspection.</p>
+<p>The supervision measurements are no longer something you take on faith. Run <code>npx quittary@0.7.3 supervise --demo</code> with Node.js 22 or later: the production control loop classifies a worker's accident deaths at the action boundary, retries them without consuming the worker budget and closes only when the machine acceptance check passes - in seconds, in a temporary workspace, no setup. The worker is a scripted recording of measured failure modes and says so; the supervision is the shipping code path. Artifacts are preserved for inspection.</p>
 <div class="release-links"><a href="/evidence">Read the evidence</a><a href="#update">Update an existing workspace</a><a href="https://github.com/quittary/quittary/releases/tag/v0.5.0">Read the v0.5.0 release notes</a></div></div>
 </li>
 <li>
@@ -211,14 +217,14 @@
 <div class="edition"><b>v0.3.2</b><time datetime="2026-12-26">Dec 26, 2026</time></div>
 <div><h3>See what ran and what still needs review.</h3>
 <p>A worker hands over a fix. Was it just assigned, delivered, independently verified or accepted? Quittary keeps those steps separate, so the next person knows where to start.</p>
-<p>Try <code>npx --yes quittary@0.7.2 demo</code> with Node.js 22 or later. The disposable handoff stops at verified. Acceptance is still a separate decision.</p>
+<p>Try <code>npx --yes quittary@0.7.3 demo</code> with Node.js 22 or later. The disposable handoff stops at verified. Acceptance is still a separate decision.</p>
 <div class="release-links"><a href="/mcp">Inspect tools without sharing a project</a><a href="https://github.com/quittary/quittary/releases/tag/v0.3.2">Read the v0.3.2 release notes</a></div></div>
 </li>
 <li>
 <div class="edition"><b>v0.3.1</b><time datetime="2026-12-24">Dec 24, 2026</time></div>
 <div><h3>Share a project, not your dashboard.</h3>
 <p>Make someone an administrator on one project and they can manage it without seeing your other projects or the workspace roster. Each person signs in separately.</p>
-<p>Usage reporting is off by default. Run <code>npx quittary@0.7.2 analytics status</code> to see exactly what could be sent, without turning it on.</p>
+<p>Usage reporting is off by default. Run <code>npx quittary@0.7.3 analytics status</code> to see exactly what could be sent, without turning it on.</p>
 <div class="release-links"><a href="/privacy#waves">See what reporting shares</a><a href="https://github.com/quittary/quittary/releases/tag/v0.3.1">Read the v0.3.1 release notes</a></div></div>
 </li>
 <li>
@@ -257,10 +263,10 @@
 <h3>Older versions or manual update</h3>
 <p>Stop the old dashboard first. With Node.js 22+ and npm, open a terminal in your <b>original workspace</b>. On Windows, open the folder in File Explorer, type <code>cmd</code> in the address bar and press Enter.</p>
 <h3>Windows (Command Prompt or PowerShell)</h3>
-<div class="command"><code id="cmd-windows-update">npx.cmd --prefix . --ignore-scripts quittary@0.7.2 serve --existing --open</code><button type="button" data-copy="cmd-windows-update" aria-label="Copy the Windows update command">Copy</button></div>
+<div class="command"><code id="cmd-windows-update">npx.cmd --prefix . --ignore-scripts quittary@0.7.3 serve --existing --open</code><button type="button" data-copy="cmd-windows-update" aria-label="Copy the Windows update command">Copy</button></div>
 <p class="copy-status" id="cmd-windows-update-status" role="status"></p>
 <h3>macOS or Linux</h3>
-<div class="command"><code id="cmd-update">npx --prefix . --ignore-scripts quittary@0.7.2 serve --existing --open</code><button type="button" data-copy="cmd-update" aria-label="Copy the update command">Copy</button></div>
+<div class="command"><code id="cmd-update">npx --prefix . --ignore-scripts quittary@0.7.3 serve --existing --open</code><button type="button" data-copy="cmd-update" aria-label="Copy the update command">Copy</button></div>
 <p class="copy-status" id="cmd-update-status" role="status"></p>
 <p>Run only the command for your system. If npm asks to download Quittary, confirm the version before continuing. For a custom port, append <code>--port</code> and the original port number. Check your project list and latest checkpoint. If anything is missing, stop and use your previous launcher in the same folder.</p>
 <p>If the workspace itself is a Quittary source checkout, use the launcher from a separate verified installation. Check the displayed version before resuming work.</p>
@@ -278,20 +284,20 @@
 <li>
 <h3>Set up, once</h3>
 <h4>Windows (Command Prompt or PowerShell)</h4>
-<div class="command"><code id="cmd-init">npx.cmd quittary@0.7.2 init</code><button type="button" data-copy="cmd-init" aria-label="Copy the Windows setup command">Copy</button></div>
+<div class="command"><code id="cmd-init">npx.cmd quittary@0.7.3 init</code><button type="button" data-copy="cmd-init" aria-label="Copy the Windows setup command">Copy</button></div>
 <p class="copy-status" id="cmd-init-status" role="status"></p>
 <h4>macOS or Linux</h4>
-<div class="command"><code id="cmd-init-nix">npx quittary@0.7.2 init</code><button type="button" data-copy="cmd-init-nix" aria-label="Copy the setup command">Copy</button></div>
+<div class="command"><code id="cmd-init-nix">npx quittary@0.7.3 init</code><button type="button" data-copy="cmd-init-nix" aria-label="Copy the setup command">Copy</button></div>
 <p class="copy-status" id="cmd-init-nix-status" role="status"></p>
 <p>npm asks to fetch the package the first time. Choose a lower-case ID such as <code>alex</code> and a password of 8 or more characters. Two-factor sign-in is optional.</p>
 </li>
 <li>
 <h3>Open the dashboard</h3>
 <h4>Windows (Command Prompt or PowerShell)</h4>
-<div class="command"><code id="cmd-serve">npx.cmd quittary@0.7.2 serve --open</code><button type="button" data-copy="cmd-serve" aria-label="Copy the Windows dashboard command">Copy</button></div>
+<div class="command"><code id="cmd-serve">npx.cmd quittary@0.7.3 serve --open</code><button type="button" data-copy="cmd-serve" aria-label="Copy the Windows dashboard command">Copy</button></div>
 <p class="copy-status" id="cmd-serve-status" role="status"></p>
 <h4>macOS or Linux</h4>
-<div class="command"><code id="cmd-serve-nix">npx quittary@0.7.2 serve --open</code><button type="button" data-copy="cmd-serve-nix" aria-label="Copy the dashboard command">Copy</button></div>
+<div class="command"><code id="cmd-serve-nix">npx quittary@0.7.3 serve --open</code><button type="button" data-copy="cmd-serve-nix" aria-label="Copy the dashboard command">Copy</button></div>
 <p class="copy-status" id="cmd-serve-nix-status" role="status"></p>
 <p>Run it from the same folder. Press Ctrl+C to stop. To come back later, run only this command.</p>
 </li>
