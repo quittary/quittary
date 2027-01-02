@@ -1,5 +1,10 @@
 # AGENTS.md
 
+**First read: [CONTEXT.md](CONTEXT.md) — the canonical full-scope briefing.**
+It consolidates what the project is, its doctrine, architecture, landmines,
+active backlog, and how the owner works. Updating CONTEXT.md is part of the
+definition of done for any milestone.
+
 ## Quick reference for agents working in this repository
 
 | Command | What it does | Typical use‑case | Notes / gotchas |
